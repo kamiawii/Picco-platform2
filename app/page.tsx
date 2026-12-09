@@ -29,12 +29,16 @@ export default function HomePage() {
   const [publishError,setPublishError] = useState('');
   const [likeError,setLikeError] = useState('');
   const [feedError,setFeedError] = useState('');
+  const [topHeadline,setTopHeadline] = useState('');
   const [loadingPosts,setLoadingPosts] = useState(true);
   const [openComments,setOpenComments] = useState<string | null>(null);
   const [commentsByPost,setCommentsByPost] = useState<Record<string, Comment[]>>({});
   const [commentDrafts,setCommentDrafts] = useState<Record<string, string>>({});
   const [commentErrors,setCommentErrors] = useState<Record<string, string>>({});
   const [commentLoading,setCommentLoading] = useState<string | null>(null);
+  useEffect(() => {
+    fetch('/api/news?region=all').then(r=>r.json()).then(d=>{if(d.articles?.[0]?.title)setTopHeadline(d.articles[0].title);}).catch(()=>{});
+  }, []);
   useEffect(() => {
     fetch('/api/auth/me').then(r=>r.json()).then(d=>setCurrentUsername(d.user?.username??'')).catch(()=>{});
   }, []);
@@ -221,7 +225,7 @@ export default function HomePage() {
       <header className="mobile-header"><button onClick={()=>setMobileMenu(!mobileMenu)} aria-label="Open menu"><Menu/></button><a className="brand" href="#"><span className="brand-symbol">P</span><span>PICCO</span></a><button aria-label="Notifications"><Bell/></button></header>
       <div className="topbar"><div><span className="eyebrow">YOUR WORLD, YOUR WAY</span><h1>{active === 'Home' ? 'Your feed' : active}</h1></div><label className="searchbox"><Search size={18}/><input placeholder="Search PICCO" value={query} onChange={e=>setQuery(e.target.value)}/>{query && <button onClick={()=>setQuery('')} aria-label="Clear search"><X size={15}/></button>}</label></div>
 
-      <section className="news-card"><div className="news-copy"><span className="news-label"><Sparkles size={14}/> TOP NEWS</span><h2>Stories shaping the world today.</h2><p>Catch up on ideas, people and moments worth sharing.</p><button onClick={()=>window.location.assign('/news')}>Explore the headlines <span>→</span></button></div><div className="news-art"><span className="news-orbit orbit-one"/><span className="news-orbit orbit-two"/><span className="news-pill">PICCO / NOW</span><Newspaper size={76} strokeWidth={1.1}/></div></section>
+      <section className="news-card"><div className="news-copy"><span className="news-label"><Sparkles size={14}/> TOP NEWS</span><h2>{topHeadline || 'Stories shaping the world today.'}</h2><p>Catch up on ideas, people and moments worth sharing.</p><button onClick={()=>window.location.assign('/news')}>Explore the headlines <span>→</span></button></div><div className="news-art"><span className="news-orbit orbit-one"/><span className="news-orbit orbit-two"/><span className="news-pill">PICCO / NOW</span><Newspaper size={76} strokeWidth={1.1}/></div></section>
 
       <section className="stories-section"><div className="section-heading"><h2>Stories</h2><button onClick={()=>window.location.assign('/stories')}>See all</button></div><div className="stories-row">{stories.map((s,i)=><button key={s.name} className="story" onClick={()=>window.location.assign('/stories')}><span className={s.own?'story-ring own':'story-ring'}><span className={s.own?'story-avatar own-avatar':'story-avatar'}>{s.initial}</span></span><small>{s.name}</small></button>)}</div></section>
 
