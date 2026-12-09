@@ -13,6 +13,7 @@ export default function HomePage() {
   const [posts,setPosts] = useState<Post[]>([]);
   const [stories,setStories] = useState<{name:string;initial:string;own:boolean}[]>([{name:'Your story',initial:'+',own:true}]);
   const [liked,setLiked] = useState<string[]>([]);
+  const [savedIds,setSavedIds] = useState<string[]>([]);
   const [publishError,setPublishError] = useState('');
   const [likeError,setLikeError] = useState('');
   const [feedError,setFeedError] = useState('');
@@ -22,6 +23,9 @@ export default function HomePage() {
   const [commentDrafts,setCommentDrafts] = useState<Record<string, string>>({});
   const [commentErrors,setCommentErrors] = useState<Record<string, string>>({});
   const [commentLoading,setCommentLoading] = useState<string | null>(null);
+  useEffect(() => {
+    fetch('/api/saved-posts').then(r=>r.json()).then(data=>setSavedIds((data.posts??[]).map((p:any)=>String(p.id)))).catch(()=>{});
+  }, []);
   useEffect(() => {
     fetch('/api/stories').then(r=>r.json()).then(data=>{
       const unique = new Map<string,{name:string;initial:string;own:boolean}>();
@@ -66,6 +70,21 @@ export default function HomePage() {
       setPosts(current => current.map(item => item.id === post.id ? { ...item, likes: Number(data.likes) } : item));
     } catch (error) {
       setLikeError(error instanceof Error ? error.message : 'Could not update your like.');
+    }
+  }
+  async function toggleSaved(postId: string) {
+    const isSaved = savedIds.includes(postId);
+    try {
+      const response = await fetch('/api/saved-posts'+(isSaved?'?post_id='+postId:''), {
+        method: isSaved ? 'DELETE' : 'POST',
+        headers: isSaved ? undefined : { 'Content-Type':'application/json' },
+        body: isSaved ? undefined : JSON.stringify({post_id:postId}),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not update saved posts.');
+      setSavedIds(current => isSaved ? current.filter(id=>id!==postId) : [...current,postId]);
+    } catch(error) {
+      setLikeError(error instanceof Error ? error.message : 'Could not update saved posts.');
     }
   }
   async function showComments(postId: string) {
@@ -120,9 +139,9 @@ export default function HomePage() {
     <aside className="left-rail">
       <a className="brand" href="#"><span className="brand-symbol">P</span><span>PICCO</span></a>
       <Link className="profile-mini" href="/profile"><div className="avatar avatar-blue">P</div><div><b>Your profile</b><small>Open your account</small></div><MoreHorizontal size={18}/></Link>
-      <nav className="side-nav">{nav.map(item => <button key={item.label} className={active===item.label?'nav-item selected':'nav-item'} onClick={()=>item.label==='Messages'?window.location.assign('/messages'):item.label==='Notifications'?window.location.assign('/notifications'):setActive(item.label)}><item.icon size={20}/>{item.label}{item.label==='Notifications' && <i className="notification-dot"/>}</button>)}</nav>
+      <nav className="side-nav">{nav.map(item => <button key={item.label} className={active===item.label?'nav-item selected':'nav-item'} onClick={()=>item.label==='Messages'?window.location.assign('/messages'):item.label==='Notifications'?window.location.assign('/notifications'):item.label==='Saved'?window.location.assign('/saved'):item.label==='Explore'?window.location.assign('/explore'):setActive(item.label)}><item.icon size={20}/>{item.label}{item.label==='Notifications' && <i className="notification-dot"/>}</button>)}</nav>
       <button className="primary-button compose-wide" onClick={()=>setComposer(true)}><Plus size={19}/> Create post</button>
-      <div className="side-bottom"><button className="nav-item"><Settings size={20}/> Settings</button><p>Made for moments that matter.</p><small>© 2026 PICCO</small></div>
+      <div className="side-bottom"><button className="nav-item" onClick={()=>window.location.assign('/settings')}><Settings size={20}/> Settings</button><p>Made for moments that matter.</p><small>© 2026 PICCO</small></div>
     </aside>
 
     <section className="main-column">
@@ -137,7 +156,7 @@ export default function HomePage() {
 
       <div className="feed-tabs"><button className="active-tab">For you</button><button onClick={()=>setActive('Following')}>Following</button><button onClick={()=>setActive('Latest')}>Latest</button></div>
       {likeError && <p className="form-error">{likeError}</p>}
-      <section className="feed">{loadingPosts ? <div className="empty-state">Loading your PICCO feed…</div> : feedError ? <div className="empty-state">{feedError}</div> : filtered.length ? filtered.map(post=><article className="post-card" key={post.id}><div className="post-head"><div className="avatar avatar-gradient">{post.name.slice(0,1)}</div><div className="post-author"><b>{post.name}</b><small>{post.handle} · {post.time}</small></div><button className="icon-button" aria-label="More options"><MoreHorizontal/></button></div><p className="post-text">{post.text}</p>{post.image && (post.image.toLowerCase().match(/\.(mp4|webm|mov)(\?|$)/) ? <video className="post-image" src={post.image} controls playsInline/> : <img className="post-image" src={post.image} alt="Shared post"/>)}<div className="post-actions"><button className={liked.includes(post.id)?'liked':''} onClick={()=>toggleLike(post)}><Heart size={19} fill={liked.includes(post.id)?'currentColor':'none'}/>{post.likes}</button><button onClick={()=>showComments(post.id)}><MessageSquare size={18}/>{post.comments}</button><button><Share2 size={18}/>Share</button><button className="save-action"><Bookmark size={18}/></button></div>{openComments === post.id && <section className="comments-panel">
+      <section className="feed">{loadingPosts ? <div className="empty-state">Loading your PICCO feed…</div> : feedError ? <div className="empty-state">{feedError}</div> : filtered.length ? filtered.map(post=><article className="post-card" key={post.id}><div className="post-head"><div className="avatar avatar-gradient">{post.name.slice(0,1)}</div><div className="post-author"><b>{post.name}</b><small>{post.handle} · {post.time}</small></div><button className="icon-button" aria-label="More options"><MoreHorizontal/></button></div><p className="post-text">{post.text}</p>{post.image && (post.image.toLowerCase().match(/\.(mp4|webm|mov)(\?|$)/) ? <video className="post-image" src={post.image} controls playsInline/> : <img className="post-image" src={post.image} alt="Shared post"/>)}<div className="post-actions"><button className={liked.includes(post.id)?'liked':''} onClick={()=>toggleLike(post)}><Heart size={19} fill={liked.includes(post.id)?'currentColor':'none'}/>{post.likes}</button><button onClick={()=>showComments(post.id)}><MessageSquare size={18}/>{post.comments}</button><button><Share2 size={18}/>Share</button><button className={savedIds.includes(post.id)?'save-action saved':'save-action'} onClick={()=>toggleSaved(post.id)} aria-label={savedIds.includes(post.id)?'Remove saved post':'Save post'}><Bookmark size={18} fill={savedIds.includes(post.id)?'currentColor':'none'}/></button></div>{openComments === post.id && <section className="comments-panel">
         {commentLoading === post.id ? <p className="comments-note">Loading comments…</p> : (commentsByPost[post.id] ?? []).map(comment => <div className="comment-item" key={comment.id}><b>{comment.display_name}</b><span>@{comment.username}</span><p>{comment.body}</p></div>)}
         {commentErrors[post.id] && <p className="form-error">{commentErrors[post.id]}</p>}
         <div className="comment-compose"><input aria-label="Write a comment" placeholder="Write a comment…" value={commentDrafts[post.id] ?? ''} onChange={e=>setCommentDrafts(current=>({...current,[post.id]:e.target.value}))}/><button className="primary-button" disabled={!(commentDrafts[post.id] ?? '').trim()} onClick={()=>addComment(post.id)}>Send</button></div>
