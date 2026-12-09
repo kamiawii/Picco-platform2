@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const text = String(body.text ?? "").trim();
     const mediaUrl = body.media_url ? String(body.media_url) : null;
-    const mediaType = body.media_type === "video" ? "video" : body.media_type === "image" ? "image" : null;
+    const mediaType = body.media_type === "video" ? "video" : body.media_type === "image" ? "image" : body.media_type === "audio" ? "audio" : null;
     const allowedTypes = ["text","photo","video","carousel","poll","music","location"];
     const postType = allowedTypes.includes(body.post_type) ? body.post_type : mediaType === "video" ? "video" : mediaType === "image" ? "photo" : "text";
     let metadata: Record<string, unknown> | null = body.metadata && typeof body.metadata === "object" ? body.metadata : null;
