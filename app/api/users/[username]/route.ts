@@ -12,13 +12,14 @@ export async function GET(_request: NextRequest, context: Context) {
   try {
     const { username } = await context.params;
     const viewer = await getCurrentUser();
-    const rows = await sql`SELECT p.id, p.username, p.display_name, p.bio, p.avatar_url, p.is_private, p.created_at,
+    const rows = await sql`SELECT p.id, p.username, p.display_name, p.bio, p.avatar_url, p.is_private, p.created_at, p.last_active_at,
+      COALESCE(us.activity_status,true) AS activity_status,COALESCE(us.last_seen,true) AS show_last_seen,
       (SELECT count(*)::int FROM posts po WHERE po.author_id = p.id AND po.visibility = 'public') AS posts_count,
       (SELECT count(*)::int FROM follows f WHERE f.following_id = p.id) AS followers_count,
       (SELECT count(*)::int FROM follows f WHERE f.follower_id = p.id) AS following_count,
       EXISTS(SELECT 1 FROM follows f WHERE f.follower_id = ${viewer?.id ?? ""} AND f.following_id = p.id) AS following,
       EXISTS(SELECT 1 FROM follow_requests fr WHERE fr.requester_id = ${viewer?.id ?? ""} AND fr.target_id = p.id) AS follow_requested
-      FROM profiles p WHERE lower(p.username) = lower(${username}) LIMIT 1`;
+      FROM profiles p LEFT JOIN user_settings us ON us.user_id=p.id WHERE lower(p.username) = lower(${username}) LIMIT 1`;
     if (!rows.length) return NextResponse.json({ error: "Profile not found." }, { status: 404 });
     const profile = rows[0];
     const isOwner = viewer?.id === profile.id;
