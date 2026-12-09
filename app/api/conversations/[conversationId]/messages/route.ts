@@ -13,7 +13,10 @@ export async function GET(_request:NextRequest,context:Context){
   const {conversationId}=await context.params; if(!valid(conversationId))return NextResponse.json({error:"Invalid conversation."},{status:400});
   const member=await sql`SELECT 1 FROM conversation_members WHERE conversation_id=${conversationId} AND user_id=${user.id}`;
   if(!member.length)return NextResponse.json({error:"Conversation not found."},{status:404});
-  const rows=await sql`SELECT m.id,m.body,m.created_at,m.sender_id,p.username,p.display_name,p.avatar_url
+  const rows=await sql`SELECT m.id,m.body,m.created_at,m.sender_id,p.username,p.display_name,p.avatar_url,
+    (SELECT json_agg(json_build_object('reaction',mr.reaction,'count',mr.count)) FROM
+      (SELECT reaction,count(*)::int AS count FROM message_reactions WHERE message_id=m.id GROUP BY reaction) mr) AS reactions,
+    (SELECT reaction FROM message_reactions WHERE message_id=m.id AND user_id=${user.id} LIMIT 1) AS my_reaction
     FROM messages m JOIN profiles p ON p.id=m.sender_id
     WHERE m.conversation_id=${conversationId} AND m.deleted_at IS NULL
     ORDER BY m.created_at ASC LIMIT 200`;
