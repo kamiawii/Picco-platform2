@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { handleUpload } from "@vercel/blob/client";
 import { getCurrentUser } from "@/lib/auth";
+import { sql } from "@/lib/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,6 +21,9 @@ export async function POST(request: NextRequest) {
       request,
       onBeforeGenerateToken: async () => {
         if (!user) throw new Error("Authentication required.");
+        if (!sql) throw new Error("Media storage database is unavailable.");
+        const usage = await sql`SELECT count(*)::int AS uploads FROM media_uploads WHERE user_id=${user.id} AND created_at>now()-interval '24 hours'`;
+        if (Number(usage[0]?.uploads ?? 0) >= 100) throw new Error("Daily upload limit reached. Try again tomorrow.");
         return {
           allowedContentTypes: allowed,
           maximumSizeInBytes: 100 * 1024 * 1024,
@@ -28,7 +32,11 @@ export async function POST(request: NextRequest) {
       },
       onUploadCompleted: async ({ blob, tokenPayload }) => {
         const payload = JSON.parse(tokenPayload || "{}");
-        if (!payload.userId) throw new Error("Upload owner missing.");
+        if (!payload.userId || !sql) throw new Error("Upload owner or database missing.");
+        const sizeBytes = Number((blob as unknown as {size?:number}).size ?? 0);
+        await sql`INSERT INTO media_uploads(user_id,blob_url,content_type,size_bytes)
+          VALUES(${payload.userId},${blob.url},${blob.contentType || "application/octet-stream"},${sizeBytes || null})
+          ON CONFLICT(blob_url) DO NOTHING`;
         console.info("PICCO media uploaded", { pathname: blob.pathname, contentType: blob.contentType });
       },
     });
