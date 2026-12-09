@@ -44,6 +44,15 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const text = String(body.text ?? "").trim();
+    const taggedUsernames = Array.isArray(body.tagged_usernames) ? [...new Set(body.tagged_usernames.map((v:unknown)=>String(v).trim().toLowerCase()).filter(Boolean))].slice(0,10) : [];
+    if(taggedUsernames.length){
+      const tagSettings=await sql`SELECT allow_tags FROM user_settings WHERE user_id=${user.id}`;
+      if(tagSettings[0]?.allow_tags===false)return NextResponse.json({error:"You have disabled tagging in your privacy settings."},{status:403});
+      const tagTargets=await sql`SELECT id FROM profiles WHERE lower(username)=ANY(${taggedUsernames}) AND id<>${user.id}`;
+      if(tagTargets.length!==taggedUsernames.length)return NextResponse.json({error:"One or more tagged usernames could not be found."},{status:404});
+      const blockedTags=await sql`SELECT 1 FROM user_blocks WHERE (blocker_id=${user.id} AND blocked_id=ANY(${tagTargets.map((p:any)=>p.id)})) OR (blocked_id=${user.id} AND blocker_id=ANY(${tagTargets.map((p:any)=>p.id)})) LIMIT 1`;
+      if(blockedTags.length)return NextResponse.json({error:"You cannot tag an account that is blocked."},{status:403});
+    }
     const mediaUrl = body.media_url ? String(body.media_url) : null;
     const mediaType = body.media_type === "video" ? "video" : body.media_type === "image" ? "image" : body.media_type === "audio" ? "audio" : null;
     const allowedTypes = ["text","photo","video","carousel","poll","music","location"];
@@ -69,6 +78,7 @@ export async function POST(request: NextRequest) {
       if (!location) return NextResponse.json({ error: "Add a location for this post." }, { status: 400 });
       metadata = { location };
     }
+    if(taggedUsernames.length) metadata={...(metadata??{}),tagged_usernames:taggedUsernames};
     const durationSeconds = body.duration_seconds == null ? null : Number.isFinite(Number(body.duration_seconds)) ? Math.round(Number(body.duration_seconds)) : null;
     if (mediaType === "video" && durationSeconds !== null && (durationSeconds < 1 || durationSeconds > 600)) {
       return NextResponse.json({ error: "PICCO Shorts videos must be 10 minutes or shorter." }, { status: 400 });
@@ -88,6 +98,11 @@ export async function POST(request: NextRequest) {
       VALUES (${user.id}, ${text}, ${mediaUrl}, ${mediaType}, ${durationSeconds}, ${postType}, ${metadata ? JSON.stringify(metadata) : null}::jsonb, ${mediaItems ? JSON.stringify(mediaItems) : null}::jsonb, 'public')
       RETURNING id, body, media_url, media_type, duration_seconds, post_type, metadata, media_items, created_at`;
     const post = rows[0];
+    if(taggedUsernames.length){
+      await sql`INSERT INTO notifications(recipient_id,actor_id,kind,entity_id,message)
+        SELECT p.id,${user.id},'tag',${post.id},${user.display_name || user.username || "Someone"} || ' tagged you in a post'
+        FROM profiles p WHERE lower(p.username)=ANY(${taggedUsernames})`;
+    }
     const mentioned = [...text.matchAll(/@([a-z0-9_]{3,30})/gi)].map(match=>match[1].toLowerCase());
     if (mentioned.length) {
       await sql`INSERT INTO notifications(recipient_id,actor_id,kind,entity_id,message)
