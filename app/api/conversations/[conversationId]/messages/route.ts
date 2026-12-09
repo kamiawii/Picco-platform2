@@ -34,6 +34,15 @@ export async function POST(request:NextRequest,context:Context){
   const others=members.filter((m:any)=>m.user_id!==user.id).map((m:any)=>m.user_id);
   const blocked=await sql`SELECT 1 FROM user_blocks WHERE (blocker_id=${user.id} AND blocked_id=ANY(${others})) OR (blocked_id=${user.id} AND blocker_id=ANY(${others})) LIMIT 1`;
   if(blocked.length)return NextResponse.json({error:"Message could not be sent because of a block setting."},{status:403});
+  for (const recipientId of others) {
+    const pref = await sql`SELECT allow_messages FROM user_settings WHERE user_id=${recipientId}`;
+    const mode = pref[0]?.allow_messages ?? "everyone";
+    if (mode === "none") return NextResponse.json({error:"A participant does not accept messages."},{status:403});
+    if (mode === "following") {
+      const allowed = await sql`SELECT 1 FROM follows WHERE follower_id=${recipientId} AND following_id=${user.id}`;
+      if (!allowed.length) return NextResponse.json({error:"A participant only accepts messages from accounts they follow."},{status:403});
+    }
+  }
   const rows=await sql`INSERT INTO messages(conversation_id,sender_id,body) VALUES(${conversationId},${user.id},${text})
     RETURNING id,body,created_at,sender_id`;
   await sql`UPDATE conversations SET updated_at=now() WHERE id=${conversationId}`;
