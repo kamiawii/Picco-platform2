@@ -1,0 +1,53 @@
+'use client';
+
+import { FormEvent, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { ArrowLeft, Send, Plus, Users } from 'lucide-react';
+
+type Conversation={id:string;is_group:boolean;title:string|null;last_message:string|null;unread_count:number;participants:{username:string;display_name:string;avatar_url:string|null}[]};
+type Message={id:string;body:string;created_at:string;sender_id:string;username:string;display_name:string;avatar_url:string|null};
+export default function MessagesPage(){
+ const [conversations,setConversations]=useState<Conversation[]>([]);
+ const [selected,setSelected]=useState<string|null>(null);
+ const [messages,setMessages]=useState<Message[]>([]);
+ const [draft,setDraft]=useState('');
+ const [newUsername,setNewUsername]=useState('');
+ const [loading,setLoading]=useState(true);
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState('');
+ const [showNew,setShowNew]=useState(false);
+ async function loadConversations(){
+  setLoading(true);setError('');
+  try{const r=await fetch('/api/conversations');const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not load conversations.');setConversations(d.conversations??[]);}
+  catch(e){setError(e instanceof Error?e.message:'Could not load messages.');}
+  finally{setLoading(false);}
+ }
+ async function loadMessages(id:string){
+  setSelected(id);setError('');
+  try{const r=await fetch('/api/conversations/'+id+'/messages');const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not load messages.');setMessages(d.messages??[]);}
+  catch(e){setError(e instanceof Error?e.message:'Could not load this conversation.');}
+ }
+ useEffect(()=>{loadConversations();},[]);
+ async function send(e:FormEvent){
+  e.preventDefault();if(!selected||!draft.trim()||busy)return;
+  setBusy(true);setError('');
+  try{const r=await fetch('/api/conversations/'+selected+'/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:draft.trim()})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not send message.');setMessages(v=>[...v,d.message]);setDraft('');await loadConversations();}
+  catch(e){setError(e instanceof Error?e.message:'Could not send message.');}
+  finally{setBusy(false);}
+ }
+ async function start(e:FormEvent){
+  e.preventDefault();if(!newUsername.trim()||busy)return;setBusy(true);setError('');
+  try{const r=await fetch('/api/conversations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({usernames:newUsername.split(',').map(s=>s.trim()).filter(Boolean)})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not start conversation.');setNewUsername('');setShowNew(false);await loadConversations();await loadMessages(d.conversation.id);}
+  catch(e){setError(e instanceof Error?e.message:'Could not start conversation.');}
+  finally{setBusy(false);}
+ }
+ return <main className="messages-page">
+  <header className="messages-header"><Link href="/" aria-label="Back to feed"><ArrowLeft/></Link><h1>Messages</h1><button onClick={()=>setShowNew(v=>!v)} aria-label="New conversation"><Plus/></button></header>
+  {showNew&&<form className="new-conversation" onSubmit={start}><label>Start a conversation<input value={newUsername} onChange={e=>setNewUsername(e.target.value)} placeholder="PICCO username(s), comma separated"/></label><button disabled={busy||!newUsername.trim()}>Start</button></form>}
+  {error&&<p className="messages-error">{error}</p>}
+  <div className="messages-layout">
+   <aside className="conversation-list"><h2>Your conversations</h2>{loading?<p>Loading…</p>:conversations.length?conversations.map(c=><button key={c.id} className={selected===c.id?'conversation selected':'conversation'} onClick={()=>loadMessages(c.id)}><span className="conversation-avatar">{c.is_group?<Users size={17}/>:((c.participants?.[0]?.display_name??'?').slice(0,1).toUpperCase())}</span><span><b>{c.title||c.participants?.map(p=>p.display_name).join(', ')||'Conversation'}</b><small>{c.last_message||'Start the conversation'}</small></span>{Number(c.unread_count)>0&&<i>{c.unread_count}</i>}</button>):<p className="messages-empty">No conversations yet. Start one with the + button.</p>}</aside>
+   <section className="message-thread">{selected?<><div className="thread-heading"><b>{conversations.find(c=>c.id===selected)?.title||conversations.find(c=>c.id===selected)?.participants?.map(p=>p.display_name).join(', ')||'Conversation'}</b></div><div className="thread-messages">{messages.map(m=><article key={m.id} className="message-bubble"><b>{m.display_name}</b><p>{m.body}</p><small>{new Date(m.created_at).toLocaleString()}</small></article>)}</div><form className="message-send" onSubmit={send}><input value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Write a message…" maxLength={5000}/><button disabled={busy||!draft.trim()} aria-label="Send message"><Send size={18}/></button></form></>:<div className="thread-placeholder"><Send size={28}/><b>Your messages</b><p>Choose a conversation or start a new one.</p></div>}</section>
+  </div>
+ </main>;
+}
