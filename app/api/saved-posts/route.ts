@@ -8,7 +8,10 @@ export async function GET(){
  try{const user=await getCurrentUser();if(!user)return NextResponse.json({error:"Sign in to view saved posts."},{status:401});
  const rows=await sql`SELECT p.id,p.body,p.media_url,p.media_type,p.created_at,pr.username,pr.display_name,pr.avatar_url
  FROM saved_posts s JOIN posts p ON p.id=s.post_id JOIN profiles pr ON pr.id=p.author_id
- WHERE s.user_id=${user.id} ORDER BY s.created_at DESC LIMIT 100`;return NextResponse.json({posts:rows});}
+ WHERE s.user_id=${user.id}
+ AND (pr.is_private=false OR pr.id=${user.id} OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=${user.id} AND f.following_id=pr.id))
+ AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_id=${user.id} AND b.blocked_id=pr.id) OR (b.blocked_id=${user.id} AND b.blocker_id=pr.id))
+ ORDER BY s.created_at DESC LIMIT 100`;return NextResponse.json({posts:rows});}
  catch(e){console.error("PICCO saved posts failed",e);return NextResponse.json({error:"Could not load saved posts."},{status:500});}
 }
 export async function POST(request:NextRequest){
