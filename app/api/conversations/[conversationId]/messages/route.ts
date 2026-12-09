@@ -31,7 +31,7 @@ export async function POST(request:NextRequest,context:Context){
  try{
   const user=await getCurrentUser(); if(!user)return NextResponse.json({error:"Sign in to send messages."},{status:401});
   const {conversationId}=await context.params;if(!valid(conversationId))return NextResponse.json({error:"Invalid conversation."},{status:400});
-  const body=await request.json();const text=String(body.text??"").trim();const mediaUrl=body.media_url?String(body.media_url):null;const mediaType=["audio","image","file"].includes(body.media_type)?body.media_type:null;
+  const body=await request.json();const text=String(body.text??"").trim();const mediaUrl=body.media_url?String(body.media_url):null;const mediaType=["audio","image","video","file"].includes(body.media_type)?body.media_type:null;
   const expiry=Number(body.expire_after??0);const expiresAt=[0,3600,86400,604800].includes(expiry)&&expiry>0?new Date(Date.now()+expiry*1000):null;
   if((!text&&!mediaUrl)||text.length>5000)return NextResponse.json({error:"Add text or an audio attachment. Text must be 5,000 characters or fewer."},{status:400});
   if(mediaUrl){let parsed:URL;try{parsed=new URL(mediaUrl)}catch{return NextResponse.json({error:"Invalid attachment."},{status:400})}
