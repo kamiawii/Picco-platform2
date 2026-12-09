@@ -45,9 +45,14 @@ export async function PATCH(request: NextRequest, context: Context) {
     const body = await request.json();
     const displayName = String(body.display_name ?? "").trim();
     const bio = String(body.bio ?? "").trim();
+    const avatarUrl = body.avatar_url === undefined ? undefined : body.avatar_url ? String(body.avatar_url) : null;
+    const accountType = ["personal","creator","business"].includes(body.account_type) ? body.account_type : undefined;
     if (!displayName || displayName.length > 60 || bio.length > 160) return NextResponse.json({ error: "Display name is required (max 60 characters); bio must be 160 characters or fewer." }, { status: 400 });
-    const rows = await sql`UPDATE profiles SET display_name = ${displayName}, bio = ${bio || null}, updated_at = now()
-      WHERE id = ${viewer.id} RETURNING id, username, display_name, bio, avatar_url, is_private`;
+    if (avatarUrl) { try { const parsed=new URL(avatarUrl); if(parsed.protocol!=="https:"||!parsed.hostname.endsWith(".public.blob.vercel-storage.com")) return NextResponse.json({error:"Profile photos must be uploaded to PICCO storage."},{status:400}); } catch { return NextResponse.json({error:"Invalid profile photo URL."},{status:400}); } }
+    const rows = await sql`UPDATE profiles SET display_name = ${displayName}, bio = ${bio || null},
+      avatar_url = COALESCE(${avatarUrl === undefined ? null : avatarUrl},avatar_url),
+      account_type = COALESCE(${accountType ?? null},account_type), updated_at = now()
+      WHERE id = ${viewer.id} RETURNING id, username, display_name, bio, avatar_url, is_private, account_type`;
     return NextResponse.json({ profile: rows[0] });
   } catch (error) {
     console.error("PICCO profile update failed", error);
