@@ -80,7 +80,7 @@ export async function POST(request: NextRequest) {
     }
     if(taggedUsernames.length) metadata={...(metadata??{}),tagged_usernames:taggedUsernames};
     const durationSeconds = body.duration_seconds == null ? null : Number.isFinite(Number(body.duration_seconds)) ? Math.round(Number(body.duration_seconds)) : null;
-    if (mediaType === "video" && durationSeconds !== null && (durationSeconds < 1 || durationSeconds > 600)) {
+    if (mediaType === "video" && (durationSeconds === null || durationSeconds < 1 || durationSeconds > 600)) {
       return NextResponse.json({ error: "PICCO Shorts videos must be 10 minutes or shorter." }, { status: 400 });
     }
     if ((!text && !mediaUrl && postType !== "poll" && postType !== "location") || text.length > 5000) {
