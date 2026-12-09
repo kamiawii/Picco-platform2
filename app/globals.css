@@ -171,3 +171,8 @@
 
 
 .message-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.message-react{border:0;background:transparent;opacity:.55;padding:0;font-size:11px}.message-react.active{opacity:1}.message-reaction{font-size:9px;background:#e8efff;border-radius:10px;padding:3px 6px;color:#315cbb}
+
+
+.message-attach{position:relative;border:1px solid var(--line);border-radius:9px;padding:8px 10px;color:#64738b;font-size:10px;white-space:nowrap;cursor:pointer;overflow:hidden}.message-attach input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.message-bubble audio{width:min(260px,100%);height:36px;margin:6px 0}
+.audio-selected{display:block;padding:0 14px 10px;color:var(--muted);font-size:10px;overflow-wrap:anywhere}
