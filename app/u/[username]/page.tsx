@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, UserPlus, UserCheck } from 'lucide-react';
 
-type Profile = { id:string; username:string; display_name:string; bio:string|null; avatar_url:string|null; is_private:boolean; posts_count:number; followers_count:number; following_count:number; following:boolean };
+type Profile = { id:string; username:string; display_name:string; bio:string|null; avatar_url:string|null; is_private:boolean; posts_count:number; followers_count:number; following_count:number; following:boolean; follow_requested:boolean };
 type Post = { id:string; body:string; created_at:string; likes:number; comments:number; media_url:string|null };
 
 export default function UserProfilePage() {
@@ -40,10 +40,10 @@ export default function UserProfilePage() {
     if (!profile || busy) return;
     setBusy(true); setMessage('');
     try {
-      const response = await fetch('/api/users/'+encodeURIComponent(username)+'/follow',{method:profile.following?'DELETE':'POST'});
+      const response = await fetch('/api/users/'+encodeURIComponent(username)+'/follow',{method:(profile.following||profile.follow_requested)?'DELETE':'POST'});
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Could not update follow.');
-      setProfile({...profile,following:data.following,followers_count:data.followers});
+      setProfile({...profile,following:data.following,follow_requested:Boolean(data.requested),followers_count:data.followers});
       if (data.following) await load();
     } catch(e) { setMessage(e instanceof Error ? e.message : 'Could not update follow.'); }
     finally { setBusy(false); }
@@ -67,7 +67,7 @@ export default function UserProfilePage() {
         <div className="profile-cover"/>
         <div className="profile-main">
           <div className="profile-avatar">{profile.avatar_url ? <img src={profile.avatar_url} alt={profile.display_name}/> : profile.display_name.slice(0,1).toUpperCase()}</div>
-          <div className="profile-buttons">{isOwner ? <button onClick={()=>setEdit(!edit)} className="profile-edit">Edit profile</button> : <button onClick={follow} disabled={busy} className="profile-follow">{profile.following?<UserCheck size={17}/>:<UserPlus size={17}/>} {profile.following?'Following':'Follow'}</button>}</div>
+          <div className="profile-buttons">{isOwner ? <button onClick={()=>setEdit(!edit)} className="profile-edit">Edit profile</button> : <button onClick={follow} disabled={busy} className="profile-follow">{profile.following?<UserCheck size={17}/>:<UserPlus size={17}/>} {profile.following?'Following':profile.follow_requested?'Requested':'Follow'}</button>}</div>
           <h1>{profile.display_name}</h1><p className="profile-handle">@{profile.username}</p>
           <p className="profile-bio">{profile.bio || (isOwner ? 'Add a short bio to tell people about yourself.' : 'No bio yet.')}</p>
           <div className="profile-stats"><span><b>{profile.posts_count}</b> posts</span><span><b>{profile.followers_count}</b> followers</span><span><b>{profile.following_count}</b> following</span></div>
