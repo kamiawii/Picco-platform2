@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Bell, Bookmark, Compass, Home, ImagePlus, MessageCircle, MoreHorizontal, Plus, Search, Send, Settings, Smile, Video, Heart, MessageSquare, Share2, X, Sparkles, Newspaper, UserRound, Menu } from 'lucide-react';
 
 type Post = { id: string; name: string; handle: string; time: string; text: string; tag: string; likes: number; comments: number; image?: string; };
+type Comment = { id: string; display_name: string; username: string; body: string; created_at: string };
 const stories = [{name:'Your story',initial:'+',own:true},{name:'Amina',initial:'A'},{name:'Brian',initial:'B'},{name:'Nia',initial:'N'},{name:'Kevin',initial:'K'},{name:'Zuri',initial:'Z'},{name:'Musa',initial:'M'}];
 const nav = [{label:'Home',icon:Home},{label:'Explore',icon:Compass},{label:'Messages',icon:MessageCircle},{label:'Notifications',icon:Bell},{label:'Saved',icon:Bookmark}];
 
@@ -14,6 +15,11 @@ export default function HomePage() {
   const [likeError,setLikeError] = useState('');
   const [feedError,setFeedError] = useState('');
   const [loadingPosts,setLoadingPosts] = useState(true);
+  const [openComments,setOpenComments] = useState<string | null>(null);
+  const [commentsByPost,setCommentsByPost] = useState<Record<string, Comment[]>>({});
+  const [commentDrafts,setCommentDrafts] = useState<Record<string, string>>({});
+  const [commentErrors,setCommentErrors] = useState<Record<string, string>>({});
+  const [commentLoading,setCommentLoading] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
     fetch('/api/posts').then(async response => {
@@ -51,6 +57,35 @@ export default function HomePage() {
       setLikeError(error instanceof Error ? error.message : 'Could not update your like.');
     }
   }
+  async function showComments(postId: string) {
+    if (openComments === postId) { setOpenComments(null); return; }
+    setOpenComments(postId);
+    if (commentsByPost[postId]) return;
+    setCommentLoading(postId);
+    try {
+      const response = await fetch(`/api/posts/${postId}/comments`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not load comments.');
+      setCommentsByPost(current => ({ ...current, [postId]: data.comments ?? [] }));
+    } catch (error) {
+      setCommentErrors(current => ({ ...current, [postId]: error instanceof Error ? error.message : 'Could not load comments.' }));
+    } finally { setCommentLoading(null); }
+  }
+  async function addComment(postId: string) {
+    const text = (commentDrafts[postId] ?? '').trim();
+    if (!text) return;
+    setCommentErrors(current => ({ ...current, [postId]: '' }));
+    try {
+      const response = await fetch(`/api/posts/${postId}/comments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not publish your comment.');
+      setCommentsByPost(current => ({ ...current, [postId]: [...(current[postId] ?? []), data.comment] }));
+      setPosts(current => current.map(post => post.id === postId ? { ...post, comments: post.comments + 1 } : post));
+      setCommentDrafts(current => ({ ...current, [postId]: '' }));
+    } catch (error) {
+      setCommentErrors(current => ({ ...current, [postId]: error instanceof Error ? error.message : 'Could not publish your comment.' }));
+    }
+  }
   async function publish() {
     if (!draft.trim()) return;
     setPublishError('');
@@ -85,7 +120,11 @@ export default function HomePage() {
 
       <div className="feed-tabs"><button className="active-tab">For you</button><button onClick={()=>setActive('Following')}>Following</button><button onClick={()=>setActive('Latest')}>Latest</button></div>
       {likeError && <p className="form-error">{likeError}</p>}
-      <section className="feed">{loadingPosts ? <div className="empty-state">Loading your PICCO feed…</div> : feedError ? <div className="empty-state">{feedError}</div> : filtered.length ? filtered.map(post=><article className="post-card" key={post.id}><div className="post-head"><div className="avatar avatar-gradient">{post.name.slice(0,1)}</div><div className="post-author"><b>{post.name}</b><small>{post.handle} · {post.time}</small></div><button className="icon-button" aria-label="More options"><MoreHorizontal/></button></div><p className="post-text">{post.text}</p>{post.image && <img className="post-image" src={post.image} alt="Shared post"/>}<div className="post-actions"><button className={liked.includes(post.id)?'liked':''} onClick={()=>toggleLike(post)}><Heart size={19} fill={liked.includes(post.id)?'currentColor':'none'}/>{post.likes}</button><button><MessageSquare size={18}/>{post.comments}</button><button><Share2 size={18}/>Share</button><button className="save-action"><Bookmark size={18}/></button></div></article>) : <div className="empty-state">No posts match “{query}”. Try another search.</div>}</section>
+      <section className="feed">{loadingPosts ? <div className="empty-state">Loading your PICCO feed…</div> : feedError ? <div className="empty-state">{feedError}</div> : filtered.length ? filtered.map(post=><article className="post-card" key={post.id}><div className="post-head"><div className="avatar avatar-gradient">{post.name.slice(0,1)}</div><div className="post-author"><b>{post.name}</b><small>{post.handle} · {post.time}</small></div><button className="icon-button" aria-label="More options"><MoreHorizontal/></button></div><p className="post-text">{post.text}</p>{post.image && <img className="post-image" src={post.image} alt="Shared post"/>}<div className="post-actions"><button className={liked.includes(post.id)?'liked':''} onClick={()=>toggleLike(post)}><Heart size={19} fill={liked.includes(post.id)?'currentColor':'none'}/>{post.likes}</button><button onClick={()=>showComments(post.id)}><MessageSquare size={18}/>{post.comments}</button><button><Share2 size={18}/>Share</button><button className="save-action"><Bookmark size={18}/></button></div>{openComments === post.id && <section className="comments-panel">
+        {commentLoading === post.id ? <p className="comments-note">Loading comments…</p> : (commentsByPost[post.id] ?? []).map(comment => <div className="comment-item" key={comment.id}><b>{comment.display_name}</b><span>@{comment.username}</span><p>{comment.body}</p></div>)}
+        {commentErrors[post.id] && <p className="form-error">{commentErrors[post.id]}</p>}
+        <div className="comment-compose"><input aria-label="Write a comment" placeholder="Write a comment…" value={commentDrafts[post.id] ?? ''} onChange={e=>setCommentDrafts(current=>({...current,[post.id]:e.target.value}))}/><button className="primary-button" disabled={!(commentDrafts[post.id] ?? '').trim()} onClick={()=>addComment(post.id)}>Send</button></div>
+      </section>}</article>) : <div className="empty-state">No posts match “{query}”. Try another search.</div>}</section>
     </section>
 
     <aside className="right-rail"><div className="right-top"><button aria-label="Messages"><Send size={19}/></button><button aria-label="Notifications"><Bell size={19}/></button><div className="avatar avatar-blue">Y</div></div><section className="welcome-panel"><span className="eyebrow">WELCOME TO PICCO</span><h2>Good things happen when we connect.</h2><p>Follow people, share your perspective and find your community.</p><button onClick={()=>setActive('Explore')}>Discover people <span>→</span></button></section><section className="trend-panel"><div className="section-heading"><h2>Trending now</h2><button>•••</button></div>{[['#PICCOCommunity','2.4K posts','Community'],['#CreativeKenya','1.8K posts','Culture'],['#DailyInspiration','956 posts','Ideas']].map(t=><button className="trend" key={t[0]} onClick={()=>setQuery(t[0])}><small>{t[2]} · Trending</small><b>{t[0]}</b><small>{t[1]}</small></button>)}</section><div className="right-footer">About · Help · Privacy · Terms<br/>© 2026 PICCO</div></aside>
