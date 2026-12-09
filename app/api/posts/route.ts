@@ -8,10 +8,12 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   if (!sql) return NextResponse.json({ error: "Service temporarily unavailable." }, { status: 503 });
   try {
+    const user = await getCurrentUser();
     const rows = await sql`SELECT p.id, p.body, p.media_url, p.media_type, p.created_at,
       pr.username, pr.display_name, pr.avatar_url,
       (SELECT count(*)::int FROM likes l WHERE l.post_id = p.id) AS likes,
-      (SELECT count(*)::int FROM comments c WHERE c.post_id = p.id) AS comments
+      (SELECT count(*)::int FROM comments c WHERE c.post_id = p.id) AS comments,
+      EXISTS(SELECT 1 FROM likes mine WHERE mine.post_id = p.id AND mine.user_id = ${user?.id ?? ""}) AS liked_by_me
       FROM posts p
       JOIN profiles pr ON pr.id = p.author_id
       WHERE p.visibility = 'public'
