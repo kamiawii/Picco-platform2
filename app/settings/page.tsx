@@ -8,9 +8,11 @@ const defaults:Settings={activity_status:true,last_seen:true,read_receipts:true,
 export default function SettingsPage(){
  const router=useRouter();
  const [settings,setSettings]=useState<Settings>(defaults);const [loading,setLoading]=useState(true);const [saving,setSaving]=useState(false);const [error,setError]=useState('');const [success,setSuccess]=useState('');
+ const [deletionDate,setDeletionDate]=useState<string|null>(null);const [deletionBusy,setDeletionBusy]=useState(false);
  useEffect(()=>{fetch('/api/account/deletion').then(r=>r.json()).then(d=>setDeletionDate(d.deletion?.deletion_scheduled_at??null)).catch(()=>{});},[]);
  useEffect(()=>{fetch('/api/settings').then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not load settings.');setSettings({...defaults,...d.settings});}).catch(e=>setError(e instanceof Error?e.message:'Could not load settings.')).finally(()=>setLoading(false));},[]);
- function toggle(key:keyof Settings){setSettings(s=>({...s,[key]:!s[key as keyof Settings]}));}
+ type BooleanSetting='activity_status'|'last_seen'|'read_receipts'|'allow_tags'|'allow_mentions'|'is_private';
+ function toggle(key:BooleanSetting){setSettings(s=>({...s,[key]:!s[key]}));}
  async function save(){setSaving(true);setError('');setSuccess('');try{const r=await fetch('/api/settings',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(settings)});const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not save settings.');setSettings({...defaults,...d.settings});setSuccess('Your privacy settings have been saved.');}catch(e){setError(e instanceof Error?e.message:'Could not save settings.');}finally{setSaving(false);}}
  async function logout(){
   setSaving(true);
@@ -28,7 +30,7 @@ export default function SettingsPage(){
   try{const r=await fetch('/api/account/deletion',{method:'POST'});const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not cancel deletion.');setDeletionDate(null);setSuccess(d.message);}
   catch(e){setError(e instanceof Error?e.message:'Could not cancel deletion.');}finally{setDeletionBusy(false);}
  }
- const switches:[keyof Settings,string,string][]=[['activity_status','Activity status','Let people see when you are active.'],['last_seen','Last seen','Show when you were last active.'],['read_receipts','Read receipts','Let people know when you have read messages.'],['allow_tags','Allow tags','Let people tag you in posts.'],['allow_mentions','Allow mentions','Let people mention you.'],['is_private','Private account','Only approved followers can see your posts and stories.']];
+ const switches:[BooleanSetting,string,string][]=[['activity_status','Activity status','Let people see when you are active.'],['last_seen','Last seen','Show when you were last active.'],['read_receipts','Read receipts','Let people know when you have read messages.'],['allow_tags','Allow tags','Let people tag you in posts.'],['allow_mentions','Allow mentions','Let people mention you.'],['is_private','Private account','Only approved followers can see your posts and stories.']];
  return <main className="settings-page"><header className="settings-header"><Link href="/" aria-label="Back to feed"><ArrowLeft/></Link><h1>Privacy & settings</h1></header>
  <section className="settings-intro"><Shield size={23}/><div><b>Your privacy matters</b><p>Choose how people can interact with you on PICCO.</p></div></section>
  {loading?<p className="settings-message">Loading settings…</p>:<><section className="settings-group"><h2>Visibility</h2>{switches.map(([key,title,desc])=><label className="setting-row" key={key}><span><b>{title}</b><small>{desc}</small></span><input type="checkbox" checked={Boolean(settings[key])} onChange={()=>toggle(key)}/></label>)}</section>
