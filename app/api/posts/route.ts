@@ -14,7 +14,10 @@ export async function GET(request: NextRequest) {
       pr.username, pr.display_name, pr.avatar_url,
       (SELECT count(*)::int FROM likes l WHERE l.post_id = p.id) AS likes,
       (SELECT count(*)::int FROM comments c WHERE c.post_id = p.id) AS comments,
-      EXISTS(SELECT 1 FROM likes mine WHERE mine.post_id = p.id AND mine.user_id = ${user?.id ?? ""}) AS liked_by_me
+      EXISTS(SELECT 1 FROM likes mine WHERE mine.post_id = p.id AND mine.user_id = ${user?.id ?? ""}) AS liked_by_me,
+      (SELECT option_index FROM poll_votes pv WHERE pv.post_id=p.id AND pv.user_id=${user?.id ?? ""} LIMIT 1) AS my_poll_vote,
+      COALESCE((SELECT json_agg(json_build_object('option_index',pc.option_index,'votes',pc.votes)) FROM
+        (SELECT option_index,count(*)::int AS votes FROM poll_votes WHERE post_id=p.id GROUP BY option_index) pc),'[]'::json) AS poll_counts
       FROM posts p
       JOIN profiles pr ON pr.id = p.author_id
       WHERE p.visibility = 'public'
