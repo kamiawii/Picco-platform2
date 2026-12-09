@@ -9,7 +9,6 @@ const statuses = ["open", "reviewing", "resolved", "dismissed"] as const;
 type ReportStatus = (typeof statuses)[number];
 
 async function adminGuard() {
-  if (!sql) return NextResponse.json({ error: "Service temporarily unavailable." }, { status: 503 });
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Sign in to access moderation." }, { status: 401 });
 
@@ -28,6 +27,7 @@ async function adminGuard() {
 }
 
 export async function GET() {
+  if (!sql) return NextResponse.json({ error: "Service temporarily unavailable." }, { status: 503 });
   const denied = await adminGuard();
   if (denied) return denied;
   try {
@@ -75,6 +75,7 @@ export async function GET() {
 }
 
 export async function PATCH(request: NextRequest) {
+  if (!sql) return NextResponse.json({ error: "Service temporarily unavailable." }, { status: 503 });
   const denied = await adminGuard();
   if (denied) return denied;
   try {
