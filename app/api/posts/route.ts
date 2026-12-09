@@ -1,0 +1,57 @@
+import { NextRequest, NextResponse } from "next/server";
+import { sql } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  if (!sql) return NextResponse.json({ error: "Service temporarily unavailable." }, { status: 503 });
+  try {
+    const rows = await sql\`SELECT p.id, p.body, p.media_url, p.media_type, p.created_at,
+      pr.username, pr.display_name, pr.avatar_url,
+      (SELECT count(*)::int FROM likes l WHERE l.post_id = p.id) AS likes,
+      (SELECT count(*)::int FROM comments c WHERE c.post_id = p.id) AS comments
+      FROM posts p
+      JOIN profiles pr ON pr.id = p.author_id
+      WHERE p.visibility = 'public'
+      ORDER BY p.created_at DESC
+      LIMIT 50\`;
+    return NextResponse.json({ posts: rows });
+  } catch (error) {
+    console.error("PICCO feed load failed", error);
+    return NextResponse.json({ error: "Could not load the feed." }, { status: 500 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  if (!sql) return NextResponse.json({ error: "Service temporarily unavailable." }, { status: 503 });
+  try {
+    const user = await getCurrentUser();
+    if (!user) return NextResponse.json({ error: "Sign in to publish a post." }, { status: 401 });
+
+    const body = await request.json();
+    const text = String(body.text ?? "").trim();
+    if (!text || text.length > 5000) {
+      return NextResponse.json({ error: "Posts must contain 1–5,000 characters." }, { status: 400 });
+    }
+
+    const rows = await sql\`INSERT INTO posts (author_id, body, visibility)
+      VALUES (\${user.id}, \${text}, 'public')
+      RETURNING id, body, media_url, media_type, created_at\`;
+    const post = rows[0];
+    return NextResponse.json({
+      post: {
+        ...post,
+        username: user.username,
+        display_name: user.display_name,
+        avatar_url: user.avatar_url,
+        likes: 0,
+        comments: 0,
+      },
+    }, { status: 201 });
+  } catch (error) {
+    console.error("PICCO post creation failed", error);
+    return NextResponse.json({ error: "Could not publish your post. Please try again." }, { status: 500 });
+  }
+}
