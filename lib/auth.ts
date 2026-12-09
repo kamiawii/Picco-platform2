@@ -51,7 +51,12 @@ export async function getCurrentUser() {
     JOIN profiles p ON p.id = u.id
     WHERE s.token_hash = ${hashToken(token)} AND s.expires_at > now()
     LIMIT 1`;
-  return rows[0] ?? null;
+  const user = rows[0] ?? null;
+  if (user) {
+    await sql`UPDATE profiles SET last_active_at=now()
+      WHERE id=${user.id} AND (last_active_at IS NULL OR last_active_at<now()-interval '2 minutes')`;
+  }
+  return user;
 }
 
 export async function destroySession() {
