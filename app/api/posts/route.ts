@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   if (!sql) return NextResponse.json({ error: "Service temporarily unavailable." }, { status: 503 });
   try {
-    const rows = await sql\`SELECT p.id, p.body, p.media_url, p.media_type, p.created_at,
+    const rows = await sql`SELECT p.id, p.body, p.media_url, p.media_type, p.created_at,
       pr.username, pr.display_name, pr.avatar_url,
       (SELECT count(*)::int FROM likes l WHERE l.post_id = p.id) AS likes,
       (SELECT count(*)::int FROM comments c WHERE c.post_id = p.id) AS comments
@@ -16,7 +16,7 @@ export async function GET() {
       JOIN profiles pr ON pr.id = p.author_id
       WHERE p.visibility = 'public'
       ORDER BY p.created_at DESC
-      LIMIT 50\`;
+      LIMIT 50`;
     return NextResponse.json({ posts: rows });
   } catch (error) {
     console.error("PICCO feed load failed", error);
@@ -36,9 +36,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Posts must contain 1–5,000 characters." }, { status: 400 });
     }
 
-    const rows = await sql\`INSERT INTO posts (author_id, body, visibility)
-      VALUES (\${user.id}, \${text}, 'public')
-      RETURNING id, body, media_url, media_type, created_at\`;
+    const rows = await sql`INSERT INTO posts (author_id, body, visibility)
+      VALUES (${user.id}, ${text}, 'public')
+      RETURNING id, body, media_url, media_type, created_at`;
     const post = rows[0];
     return NextResponse.json({
       post: {
