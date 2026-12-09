@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 async function getSettings(userId:string){
+ if(!sql) throw new Error("Database is not configured.");
  await sql`INSERT INTO user_settings(user_id) VALUES(${userId}) ON CONFLICT(user_id) DO NOTHING`;
  const rows=await sql`SELECT activity_status,last_seen,read_receipts,allow_tags,allow_mentions,allow_messages,allow_calls FROM user_settings WHERE user_id=${userId}`;
  return rows[0];
