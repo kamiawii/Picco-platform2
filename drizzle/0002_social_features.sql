@@ -125,3 +125,6 @@ CREATE TABLE IF NOT EXISTS poll_votes (
   PRIMARY KEY(post_id,user_id)
 );
 CREATE INDEX IF NOT EXISTS poll_votes_post_option_idx ON poll_votes(post_id,option_index);
+
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS expires_at timestamptz;
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
