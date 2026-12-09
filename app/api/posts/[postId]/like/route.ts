@@ -17,6 +17,15 @@ async function changeLike(request: NextRequest, context: RouteContext, liked: bo
       return NextResponse.json({ error: "Invalid post." }, { status: 400 });
     }
 
+    const post = await sql`SELECT p.author_id,pr.is_private FROM posts p JOIN profiles pr ON pr.id=p.author_id WHERE p.id=${postId} LIMIT 1`;
+    if (!post.length) return NextResponse.json({ error: "Post not found." }, { status: 404 });
+    if (post[0].is_private && post[0].author_id !== user.id) {
+      const following = await sql`SELECT 1 FROM follows WHERE follower_id=${user.id} AND following_id=${post[0].author_id}`;
+      if (!following.length) return NextResponse.json({ error: "Follow this private account to interact with its posts." }, { status: 403 });
+    }
+    const blocked = await sql`SELECT 1 FROM user_blocks WHERE (blocker_id=${user.id} AND blocked_id=${post[0].author_id}) OR (blocked_id=${user.id} AND blocker_id=${post[0].author_id})`;
+    if (blocked.length) return NextResponse.json({ error: "You cannot interact with this post." }, { status: 403 });
+
     if (liked) {
       const inserted = await sql`INSERT INTO likes (post_id, user_id)
         SELECT ${postId}, ${user.id}
