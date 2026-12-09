@@ -145,3 +145,7 @@
 .account-form select{height:46px;border:1px solid #dfe5ef;border-radius:10px;padding:0 13px;outline:none;color:#17233d;font-size:13px;background:white}.account-form select:focus{border-color:#2864e8;box-shadow:0 0 0 3px #2864e815}
 
 .deletion-group p{font-size:11px;line-height:1.6;color:var(--muted)}.deletion-group button{border:1px solid #f0c8cf;background:#fff5f6;color:#a52f45;border-radius:9px;padding:10px 13px;font-size:11px;font-weight:750}
+
+
+.blocked-page{max-width:700px;min-height:100vh;margin:auto;padding:0 22px 50px;background:white}.blocked-page header{height:68px;display:flex;align-items:center;gap:16px;border-bottom:1px solid var(--line)}.blocked-page header a{color:var(--navy)}.blocked-page h1{font-size:18px}
+.blocked-row{display:flex;align-items:center;gap:11px;padding:13px 5px;border-bottom:1px solid var(--line)}.blocked-row>span{width:39px;height:39px;border-radius:50%;background:#e8efff;color:var(--blue);display:grid;place-items:center;overflow:hidden}.blocked-row img{width:100%;height:100%;object-fit:cover}.blocked-row div{display:grid;gap:4px;flex:1}.blocked-row b{font-size:11px}.blocked-row small{font-size:10px;color:var(--muted)}.blocked-row button{border:1px solid var(--line);border-radius:9px;background:white;padding:8px 12px;color:#596984;font-size:10px}.blocked-empty,.blocked-error{font-size:12px;text-align:center;padding:30px;color:var(--muted)}.blocked-error{color:#a52f45}
