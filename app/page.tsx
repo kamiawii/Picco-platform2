@@ -7,11 +7,11 @@ import { Bell, Bookmark, Compass, Home, ImagePlus, MessageCircle, MoreHorizontal
 
 type Post = { id: string; name: string; handle: string; time: string; text: string; tag: string; likes: number; comments: number; image?: string; };
 type Comment = { id: string; display_name: string; username: string; body: string; created_at: string };
-const stories = [{name:'Your story',initial:'+',own:true},{name:'Amina',initial:'A'},{name:'Brian',initial:'B'},{name:'Nia',initial:'N'},{name:'Kevin',initial:'K'},{name:'Zuri',initial:'Z'},{name:'Musa',initial:'M'}];
 const nav = [{label:'Home',icon:Home},{label:'Explore',icon:Compass},{label:'Messages',icon:MessageCircle},{label:'Notifications',icon:Bell},{label:'Saved',icon:Bookmark}];
 
 export default function HomePage() {
   const [posts,setPosts] = useState<Post[]>([]);
+  const [stories,setStories] = useState<{name:string;initial:string;own:boolean}[]>([{name:'Your story',initial:'+',own:true}]);
   const [liked,setLiked] = useState<string[]>([]);
   const [publishError,setPublishError] = useState('');
   const [likeError,setLikeError] = useState('');
@@ -22,6 +22,13 @@ export default function HomePage() {
   const [commentDrafts,setCommentDrafts] = useState<Record<string, string>>({});
   const [commentErrors,setCommentErrors] = useState<Record<string, string>>({});
   const [commentLoading,setCommentLoading] = useState<string | null>(null);
+  useEffect(() => {
+    fetch('/api/stories').then(r=>r.json()).then(data=>{
+      const unique = new Map<string,{name:string;initial:string;own:boolean}>();
+      for (const story of data.stories ?? []) if (!unique.has(story.username)) unique.set(story.username,{name:story.display_name,initial:String(story.display_name||'?').slice(0,1).toUpperCase(),own:false});
+      setStories([{name:'Your story',initial:'+',own:true},...Array.from(unique.values()).slice(0,6)]);
+    }).catch(()=>{});
+  }, []);
   useEffect(() => {
     let active = true;
     fetch('/api/posts').then(async response => {
@@ -124,7 +131,7 @@ export default function HomePage() {
 
       <section className="news-card"><div className="news-copy"><span className="news-label"><Sparkles size={14}/> TOP NEWS</span><h2>Stories shaping the world today.</h2><p>Catch up on ideas, people and moments worth sharing.</p><button onClick={()=>setActive('News')}>Explore the headlines <span>→</span></button></div><div className="news-art"><span className="news-orbit orbit-one"/><span className="news-orbit orbit-two"/><span className="news-pill">PICCO / NOW</span><Newspaper size={76} strokeWidth={1.1}/></div></section>
 
-      <section className="stories-section"><div className="section-heading"><h2>Stories</h2><button onClick={()=>setActive('Stories')}>See all</button></div><div className="stories-row">{stories.map((s,i)=><button key={s.name} className="story" onClick={()=>s.own?setComposer(true):setActive(s.name+'’s story')}><span className={s.own?'story-ring own':'story-ring'}><span className={s.own?'story-avatar own-avatar':'story-avatar'}>{s.initial}</span></span><small>{s.name}</small></button>)}</div></section>
+      <section className="stories-section"><div className="section-heading"><h2>Stories</h2><button onClick={()=>window.location.assign('/stories')}>See all</button></div><div className="stories-row">{stories.map((s,i)=><button key={s.name} className="story" onClick={()=>window.location.assign('/stories')}><span className={s.own?'story-ring own':'story-ring'}><span className={s.own?'story-avatar own-avatar':'story-avatar'}>{s.initial}</span></span><small>{s.name}</small></button>)}</div></section>
 
       <section className="composer-card"><div className="avatar avatar-blue">Y</div><button className="composer-prompt" onClick={()=>setComposer(true)}>Share something with your community…</button><button className="composer-icon" onClick={()=>setComposer(true)} aria-label="Add photo"><ImagePlus/></button><button className="composer-icon" onClick={()=>setComposer(true)} aria-label="Add video"><Video/></button></section>
 
