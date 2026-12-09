@@ -8,6 +8,9 @@ export async function GET(request:NextRequest){
  if(!sql)return NextResponse.json({error:"Database unavailable."},{status:503});
  try{
   const deleted=await sql`DELETE FROM users WHERE deletion_scheduled_at IS NOT NULL AND deletion_scheduled_at<=now() RETURNING id`;
-  return NextResponse.json({deleted_accounts:deleted.length});
+  const expiredStories=await sql`DELETE FROM stories WHERE expires_at<=now() RETURNING id`;
+  const expiredMessages=await sql`DELETE FROM messages WHERE expires_at IS NOT NULL AND expires_at<=now() RETURNING id`;
+  const expiredSessions=await sql`DELETE FROM sessions WHERE expires_at<=now() RETURNING id`;
+  return NextResponse.json({deleted_accounts:deleted.length,expired_stories:expiredStories.length,expired_messages:expiredMessages.length,expired_sessions:expiredSessions.length});
  }catch(e){console.error("PICCO deletion cron failed",e);return NextResponse.json({error:"Cleanup failed."},{status:500});}
 }
