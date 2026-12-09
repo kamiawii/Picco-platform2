@@ -113,3 +113,15 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS deletion_requested_at timestamptz;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS deletion_scheduled_at timestamptz;
 
 ALTER TABLE posts ADD COLUMN IF NOT EXISTS duration_seconds integer;
+
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS post_type varchar(20) NOT NULL DEFAULT 'text';
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS metadata jsonb;
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS media_items jsonb;
+CREATE TABLE IF NOT EXISTS poll_votes (
+  post_id uuid NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  user_id text NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  option_index integer NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY(post_id,user_id)
+);
+CREATE INDEX IF NOT EXISTS poll_votes_post_option_idx ON poll_votes(post_id,option_index);
