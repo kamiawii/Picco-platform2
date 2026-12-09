@@ -7,6 +7,16 @@ import { Bell, Bookmark, Compass, Home, ImagePlus, MessageCircle, MoreHorizontal
 
 type Post = { id: string; name: string; handle: string; time: string; text: string; tag: string; likes: number; comments: number; image?: string; };
 type Comment = { id: string; display_name: string; username: string; body: string; created_at: string };
+async function readVideoDuration(file: File): Promise<number> {
+  return new Promise((resolve,reject)=>{
+    const url=URL.createObjectURL(file);
+    const video=document.createElement('video');
+    video.preload='metadata';
+    video.onloadedmetadata=()=>{URL.revokeObjectURL(url);resolve(video.duration);};
+    video.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Could not read this video file.'));};
+    video.src=url;
+  });
+}
 const nav = [{label:'Home',icon:Home},{label:'Explore',icon:Compass},{label:'Messages',icon:MessageCircle},{label:'Notifications',icon:Bell},{label:'Saved',icon:Bookmark}];
 
 export default function HomePage() {
@@ -122,10 +132,16 @@ export default function HomePage() {
     setUploading(true);
     try {
       let uploaded: { url: string } | null = null;
+      let durationSeconds: number | null = null;
+      if (mediaFile && mediaFile.size > 100 * 1024 * 1024) throw new Error('Media must be 100 MB or smaller.');
+      if (mediaFile?.type.startsWith('video/')) {
+        durationSeconds = await readVideoDuration(mediaFile);
+        if (!Number.isFinite(durationSeconds) || durationSeconds > 600) throw new Error('PICCO Shorts videos must be 10 minutes or shorter.');
+      }
       if (mediaFile) {
         uploaded = await upload(mediaFile.name, mediaFile, { access: 'public', handleUploadUrl: '/api/upload' });
       }
-      const response = await fetch('/api/posts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: draft.trim(), media_url: uploaded?.url ?? null, media_type: mediaFile?.type.startsWith('video/') ? 'video' : mediaFile ? 'image' : null }) });
+      const response = await fetch('/api/posts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: draft.trim(), media_url: uploaded?.url ?? null, media_type: mediaFile?.type.startsWith('video/') ? 'video' : mediaFile ? 'image' : null, duration_seconds: durationSeconds }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Could not publish your post.');
       const p = data.post;
