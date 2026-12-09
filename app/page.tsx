@@ -24,6 +24,8 @@ export default function HomePage() {
   const [stories,setStories] = useState<{name:string;initial:string;own:boolean}[]>([{name:'Your story',initial:'+',own:true}]);
   const [liked,setLiked] = useState<string[]>([]);
   const [savedIds,setSavedIds] = useState<string[]>([]);
+  const [currentUsername,setCurrentUsername] = useState('');
+  const [postMenu,setPostMenu] = useState<string|null>(null);
   const [publishError,setPublishError] = useState('');
   const [likeError,setLikeError] = useState('');
   const [feedError,setFeedError] = useState('');
@@ -33,6 +35,9 @@ export default function HomePage() {
   const [commentDrafts,setCommentDrafts] = useState<Record<string, string>>({});
   const [commentErrors,setCommentErrors] = useState<Record<string, string>>({});
   const [commentLoading,setCommentLoading] = useState<string | null>(null);
+  useEffect(() => {
+    fetch('/api/auth/me').then(r=>r.json()).then(d=>setCurrentUsername(d.user?.username??'')).catch(()=>{});
+  }, []);
   useEffect(() => {
     fetch('/api/saved-posts').then(r=>r.json()).then(data=>setSavedIds((data.posts??[]).map((p:any)=>String(p.id)))).catch(()=>{});
   }, []);
@@ -87,6 +92,26 @@ export default function HomePage() {
     } catch (error) {
       setLikeError(error instanceof Error ? error.message : 'Could not update your like.');
     }
+  }
+  async function editPost(post:Post) {
+    setPostMenu(null);
+    const next=window.prompt('Edit your post',post.text);
+    if(next===null)return;
+    try{const r=await fetch('/api/posts/'+post.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:next})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not edit post.');setPosts(v=>v.map(p=>p.id===post.id?{...p,text:d.post.body}:p));}
+    catch(e){setLikeError(e instanceof Error?e.message:'Could not edit post.');}
+  }
+  async function deletePost(post:Post) {
+    setPostMenu(null);
+    if(!window.confirm('Delete this post permanently?'))return;
+    try{const r=await fetch('/api/posts/'+post.id,{method:'DELETE'});const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not delete post.');setPosts(v=>v.filter(p=>p.id!==post.id));setLiked(v=>v.filter(id=>id!==post.id));setSavedIds(v=>v.filter(id=>id!==post.id));}
+    catch(e){setLikeError(e instanceof Error?e.message:'Could not delete post.');}
+  }
+  async function reportPost(post:Post) {
+    setPostMenu(null);
+    const reason=window.prompt('Why are you reporting this post? (spam, harassment, hate, violence, scam, other)','spam');
+    if(!reason)return;
+    try{const r=await fetch('/api/reports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target_type:'post',target_id:post.id,reason:reason.toLowerCase()})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not submit report.');setLikeError('Report submitted. Thank you for helping keep PICCO safe.');}
+    catch(e){setLikeError(e instanceof Error?e.message:'Could not submit report.');}
   }
   async function votePoll(post:Post,optionIndex:number) {
     try {
@@ -185,7 +210,7 @@ export default function HomePage() {
 
       <div className="feed-tabs"><button className="active-tab">For you</button><button onClick={()=>setActive('Following')}>Following</button><button onClick={()=>setActive('Latest')}>Latest</button></div>
       {likeError && <p className="form-error">{likeError}</p>}
-      <section className="feed">{loadingPosts ? <div className="empty-state">Loading your PICCO feed…</div> : feedError ? <div className="empty-state">{feedError}</div> : filtered.length ? filtered.map(post=><article className="post-card" key={post.id}><div className="post-head"><div className="avatar avatar-gradient">{post.name.slice(0,1)}</div><div className="post-author"><b>{post.name}</b><small>{post.handle} · {post.time}</small></div><button className="icon-button" aria-label="More options"><MoreHorizontal/></button></div>{post.text && <p className="post-text">{post.text}</p>}{post.postType==='poll' && <div className="poll-card">{(post.metadata?.options??[]).map((option,index)=><button key={index} className={post.myPollVote===index?'poll-option voted':'poll-option'} onClick={()=>votePoll(post,index)}><span>{option}</span><b>{post.pollCounts?.[index]??0}</b></button>)}</div>}{post.postType==='location'&&post.metadata?.location&&<p className="post-location">📍 {post.metadata.location}</p>}{post.image && (post.postType==='music' ? <audio className="post-audio" src={post.image} controls/> : post.image.toLowerCase().match(/\.(mp4|webm|mov)(\?|$)/) ? <video className="post-image" src={post.image} controls playsInline/> : <img className="post-image" src={post.image} alt="Shared post"/>)}<div className="post-actions"><button className={liked.includes(post.id)?'liked':''} onClick={()=>toggleLike(post)}><Heart size={19} fill={liked.includes(post.id)?'currentColor':'none'}/>{post.likes}</button><button onClick={()=>showComments(post.id)}><MessageSquare size={18}/>{post.comments}</button><button><Share2 size={18}/>Share</button><button className={savedIds.includes(post.id)?'save-action saved':'save-action'} onClick={()=>toggleSaved(post.id)} aria-label={savedIds.includes(post.id)?'Remove saved post':'Save post'}><Bookmark size={18} fill={savedIds.includes(post.id)?'currentColor':'none'}/></button></div>{openComments === post.id && <section className="comments-panel">
+      <section className="feed">{loadingPosts ? <div className="empty-state">Loading your PICCO feed…</div> : feedError ? <div className="empty-state">{feedError}</div> : filtered.length ? filtered.map(post=><article className="post-card" key={post.id}><div className="post-head"><div className="avatar avatar-gradient">{post.name.slice(0,1)}</div><div className="post-author"><b>{post.name}</b><small>{post.handle} · {post.time}</small></div><button className="icon-button" aria-label="More options" onClick={()=>setPostMenu(postMenu===post.id?null:post.id)}><MoreHorizontal/></button>{postMenu===post.id&&<div className="post-menu">{post.handle.slice(1)===currentUsername?<><button onClick={()=>editPost(post)}>Edit post</button><button onClick={()=>deletePost(post)}>Delete post</button></>:<button onClick={()=>reportPost(post)}>Report post</button>}</div>}</div>{post.text && <p className="post-text">{post.text}</p>}{post.postType==='poll' && <div className="poll-card">{(post.metadata?.options??[]).map((option,index)=><button key={index} className={post.myPollVote===index?'poll-option voted':'poll-option'} onClick={()=>votePoll(post,index)}><span>{option}</span><b>{post.pollCounts?.[index]??0}</b></button>)}</div>}{post.postType==='location'&&post.metadata?.location&&<p className="post-location">📍 {post.metadata.location}</p>}{post.image && (post.postType==='music' ? <audio className="post-audio" src={post.image} controls/> : post.image.toLowerCase().match(/\.(mp4|webm|mov)(\?|$)/) ? <video className="post-image" src={post.image} controls playsInline/> : <img className="post-image" src={post.image} alt="Shared post"/>)}<div className="post-actions"><button className={liked.includes(post.id)?'liked':''} onClick={()=>toggleLike(post)}><Heart size={19} fill={liked.includes(post.id)?'currentColor':'none'}/>{post.likes}</button><button onClick={()=>showComments(post.id)}><MessageSquare size={18}/>{post.comments}</button><button><Share2 size={18}/>Share</button><button className={savedIds.includes(post.id)?'save-action saved':'save-action'} onClick={()=>toggleSaved(post.id)} aria-label={savedIds.includes(post.id)?'Remove saved post':'Save post'}><Bookmark size={18} fill={savedIds.includes(post.id)?'currentColor':'none'}/></button></div>{openComments === post.id && <section className="comments-panel">
         {commentLoading === post.id ? <p className="comments-note">Loading comments…</p> : (commentsByPost[post.id] ?? []).map(comment => <div className="comment-item" key={comment.id}><b>{comment.display_name}</b><span>@{comment.username}</span><p>{comment.body}</p></div>)}
         {commentErrors[post.id] && <p className="form-error">{commentErrors[post.id]}</p>}
         <div className="comment-compose"><input aria-label="Write a comment" placeholder="Write a comment…" value={commentDrafts[post.id] ?? ''} onChange={e=>setCommentDrafts(current=>({...current,[post.id]:e.target.value}))}/><button className="primary-button" disabled={!(commentDrafts[post.id] ?? '').trim()} onClick={()=>addComment(post.id)}>Send</button></div>
