@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { upload } from '@vercel/blob/client';
 import { ArrowLeft, UserPlus, UserCheck } from 'lucide-react';
 
-type Profile = { id:string; username:string; display_name:string; bio:string|null; avatar_url:string|null; is_private:boolean; account_type:string; last_active_at:string|null; activity_status:boolean; show_last_seen:boolean; posts_count:number; followers_count:number; following_count:number; following:boolean; follow_requested:boolean };
+type Profile = { id:string; username:string; display_name:string; bio:string|null; avatar_url:string|null; is_private:boolean; account_type:string; location:string|null; last_active_at:string|null; activity_status:boolean; show_last_seen:boolean; posts_count:number; followers_count:number; following_count:number; following:boolean; follow_requested:boolean };
 type Post = { id:string; body:string; created_at:string; likes:number; comments:number; media_url:string|null };
 
 export default function UserProfilePage() {
@@ -24,6 +24,7 @@ export default function UserProfilePage() {
   const [bio,setBio] = useState('');
   const [avatarFile,setAvatarFile] = useState<File|null>(null);
   const [accountType,setAccountType] = useState('personal');
+  const [location,setLocation] = useState('');
   const [message,setMessage] = useState('');
 
   async function load() {
@@ -33,7 +34,7 @@ export default function UserProfilePage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Could not load profile.');
       setProfile(data.profile); setPosts(data.posts ?? []); setIsOwner(Boolean(data.is_owner)); setCanView(Boolean(data.can_view_posts));
-      setDisplayName(data.profile.display_name); setBio(data.profile.bio ?? ''); setAccountType(data.profile.account_type??'personal');
+      setDisplayName(data.profile.display_name); setBio(data.profile.bio ?? ''); setAccountType(data.profile.account_type??'personal'); setLocation(data.profile.location??'');
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not load profile.'); }
     finally { setLoading(false); }
   }
@@ -57,7 +58,7 @@ export default function UserProfilePage() {
     try {
       let avatarUrl:string|undefined;
       if(avatarFile){if(avatarFile.size>10*1024*1024)throw new Error('Profile photos must be 10 MB or smaller.');const blob=await upload(avatarFile.name,avatarFile,{access:'public',handleUploadUrl:'/api/upload'});avatarUrl=blob.url;}
-      const response = await fetch('/api/users/'+encodeURIComponent(username),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({display_name:displayName,bio,account_type:accountType,avatar_url:avatarUrl})});
+      const response = await fetch('/api/users/'+encodeURIComponent(username),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({display_name:displayName,bio,account_type:accountType,avatar_url:avatarUrl,location})});
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Could not save profile.');
       setProfile({...profile,...data.profile}); setAvatarFile(null); setEdit(false); setMessage('Profile updated.');
@@ -74,9 +75,9 @@ export default function UserProfilePage() {
           <div className="profile-avatar">{profile.avatar_url ? <img src={profile.avatar_url} alt={profile.display_name}/> : profile.display_name.slice(0,1).toUpperCase()}</div>
           <div className="profile-buttons">{isOwner ? <button onClick={()=>setEdit(!edit)} className="profile-edit">Edit profile</button> : <button onClick={follow} disabled={busy} className="profile-follow">{profile.following?<UserCheck size={17}/>:<UserPlus size={17}/>} {profile.following?'Following':profile.follow_requested?'Requested':'Follow'}</button>}</div>
           <h1>{profile.display_name}</h1><p className="profile-handle">@{profile.username}</p>{profile.activity_status&&profile.last_active_at&&Date.now()-new Date(profile.last_active_at).getTime()<5*60*1000?<p className="profile-activity">● Active now</p>:profile.show_last_seen&&profile.last_active_at?<p className="profile-activity">Last seen {new Date(profile.last_active_at).toLocaleString()}</p>:null}
-          <p className="profile-bio">{profile.bio || (isOwner ? 'Add a short bio to tell people about yourself.' : 'No bio yet.')}</p>
+          {profile.location&&<p className="profile-location">📍 {profile.location}</p>}<p className="profile-bio">{profile.bio || (isOwner ? 'Add a short bio to tell people about yourself.' : 'No bio yet.')}</p>
           <div className="profile-stats"><span><b>{profile.posts_count}</b> posts</span><span><b>{profile.followers_count}</b> followers</span><span><b>{profile.following_count}</b> following</span></div>
-          {edit && <div className="profile-edit-form"><label>Display name<input maxLength={60} value={displayName} onChange={e=>setDisplayName(e.target.value)}/></label><label>Bio<textarea maxLength={160} value={bio} onChange={e=>setBio(e.target.value)}/></label><label>Account type<select value={accountType} onChange={e=>setAccountType(e.target.value)}><option value="personal">Personal</option><option value="creator">Creator</option><option value="business">Business</option></select></label><label>Profile photo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setAvatarFile(e.target.files?.[0]??null)}/></label><button className="profile-save" disabled={busy} onClick={saveProfile}>Save changes</button></div>}
+          {edit && <div className="profile-edit-form"><label>Display name<input maxLength={60} value={displayName} onChange={e=>setDisplayName(e.target.value)}/></label><label>Bio<textarea maxLength={160} value={bio} onChange={e=>setBio(e.target.value)}/></label><label>Location<input maxLength={100} value={location} onChange={e=>setLocation(e.target.value)} placeholder="City or area"/></label><label>Account type<select value={accountType} onChange={e=>setAccountType(e.target.value)}><option value="personal">Personal</option><option value="creator">Creator</option><option value="business">Business</option></select></label><label>Profile photo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setAvatarFile(e.target.files?.[0]??null)}/></label><button className="profile-save" disabled={busy} onClick={saveProfile}>Save changes</button></div>}
           {message && <p className="profile-message">{message}</p>}
         </div>
       </section>
