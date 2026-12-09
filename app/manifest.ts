@@ -12,7 +12,7 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: "#f7f9fd",
     theme_color: "#2864e8",
     icons: [
-      { src: "/picco-icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any maskable" }
+      { src: "/picco-icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }
     ],
   };
 }
