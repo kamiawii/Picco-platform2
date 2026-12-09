@@ -14,6 +14,17 @@ export async function GET(_request: NextRequest, context: RouteContext) {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(postId)) {
       return NextResponse.json({ error: "Invalid post." }, { status: 400 });
     }
+    const viewer = await getCurrentUser();
+    const post = await sql`SELECT p.author_id,pr.is_private FROM posts p JOIN profiles pr ON pr.id=p.author_id WHERE p.id=${postId} LIMIT 1`;
+    if (!post.length) return NextResponse.json({ error: "Post not found." }, { status: 404 });
+    if (post[0].is_private && post[0].author_id !== viewer?.id) {
+      const following = viewer ? await sql`SELECT 1 FROM follows WHERE follower_id=${viewer.id} AND following_id=${post[0].author_id}` : [];
+      if (!following.length) return NextResponse.json({ error: "Follow this private account to view comments." }, { status: 403 });
+    }
+    if (viewer) {
+      const blocked = await sql`SELECT 1 FROM user_blocks WHERE (blocker_id=${viewer.id} AND blocked_id=${post[0].author_id}) OR (blocked_id=${viewer.id} AND blocker_id=${post[0].author_id})`;
+      if (blocked.length) return NextResponse.json({ error: "You cannot view this post." }, { status: 403 });
+    }
     const rows = await sql`SELECT c.id, c.body, c.created_at, p.username, p.display_name, p.avatar_url
       FROM comments c JOIN profiles p ON p.id = c.author_id
       WHERE c.post_id = ${postId} ORDER BY c.created_at ASC LIMIT 100`;
@@ -33,6 +44,14 @@ export async function POST(request: NextRequest, context: RouteContext) {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(postId)) {
       return NextResponse.json({ error: "Invalid post." }, { status: 400 });
     }
+    const post = await sql`SELECT p.author_id,pr.is_private FROM posts p JOIN profiles pr ON pr.id=p.author_id WHERE p.id=${postId} LIMIT 1`;
+    if (!post.length) return NextResponse.json({ error: "Post not found." }, { status: 404 });
+    if (post[0].is_private && post[0].author_id !== user.id) {
+      const following = await sql`SELECT 1 FROM follows WHERE follower_id=${user.id} AND following_id=${post[0].author_id}`;
+      if (!following.length) return NextResponse.json({ error: "Follow this private account to comment." }, { status: 403 });
+    }
+    const blocked = await sql`SELECT 1 FROM user_blocks WHERE (blocker_id=${user.id} AND blocked_id=${post[0].author_id}) OR (blocked_id=${user.id} AND blocker_id=${post[0].author_id})`;
+    if (blocked.length) return NextResponse.json({ error: "You cannot comment on this post." }, { status: 403 });
     const body = await request.json();
     const text = String(body.text ?? "").trim();
     if (!text || text.length > 2000) return NextResponse.json({ error: "Comments must contain 1–2,000 characters." }, { status: 400 });
