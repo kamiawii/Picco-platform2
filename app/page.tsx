@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { Bell, Bookmark, Compass, Home, ImagePlus, MessageCircle, MoreHorizontal, Plus, Search, Send, Settings, Smile, Video, Heart, MessageSquare, Share2, X, Sparkles, Newspaper, UserRound, Menu } from 'lucide-react';
 
 type Post = { id: string; name: string; handle: string; time: string; text: string; tag: string; likes: number; comments: number; image?: string; };
@@ -102,7 +103,7 @@ export default function HomePage() {
   return <main className="app-shell">
     <aside className="left-rail">
       <a className="brand" href="#"><span className="brand-symbol">P</span><span>PICCO</span></a>
-      <div className="profile-mini"><div className="avatar avatar-blue">Y</div><div><b>Your profile</b><small>@you</small></div><MoreHorizontal size={18}/></div>
+      <Link className="profile-mini" href="/profile"><div className="avatar avatar-blue">P</div><div><b>Your profile</b><small>Open your account</small></div><MoreHorizontal size={18}/></Link>
       <nav className="side-nav">{nav.map(item => <button key={item.label} className={active===item.label?'nav-item selected':'nav-item'} onClick={()=>setActive(item.label)}><item.icon size={20}/>{item.label}{item.label==='Notifications' && <i className="notification-dot"/>}</button>)}</nav>
       <button className="primary-button compose-wide" onClick={()=>setComposer(true)}><Plus size={19}/> Create post</button>
       <div className="side-bottom"><button className="nav-item"><Settings size={20}/> Settings</button><p>Made for moments that matter.</p><small>© 2026 PICCO</small></div>
@@ -131,6 +132,6 @@ export default function HomePage() {
 
     {mobileMenu && <div className="mobile-menu"><button className="close-menu" onClick={()=>setMobileMenu(false)}><X/></button>{nav.map(item=><button key={item.label} onClick={()=>{setActive(item.label);setMobileMenu(false)}}><item.icon size={19}/>{item.label}</button>)}</div>}
     {composer && <div className="modal-backdrop" onClick={()=>setComposer(false)}><section className="composer-modal" onClick={e=>e.stopPropagation()}><div className="modal-heading"><h2>Create a post</h2><button onClick={()=>setComposer(false)} aria-label="Close"><X/></button></div><textarea autoFocus value={draft} onChange={e=>setDraft(e.target.value)} placeholder="What's happening in your world?"/>{publishError && <p className="form-error">{publishError}</p>}<div className="modal-tools"><span><ImagePlus size={18}/> Photo</span><span><Video size={18}/> Video</span><span><Smile size={18}/> Feeling</span><button className="primary-button" disabled={!draft.trim()} onClick={publish}>Publish</button></div></section></div>}
-    <nav className="mobile-nav">{[{label:'Home',icon:Home},{label:'Explore',icon:Compass},{label:'Create',icon:Plus},{label:'Messages',icon:MessageCircle},{label:'Profile',icon:UserRound}].map(item=><button key={item.label} className={active===item.label?'mobile-active':''} onClick={()=>item.label==='Create'?setComposer(true):setActive(item.label)}><item.icon size={21}/><small>{item.label}</small></button>)}</nav>
+    <nav className="mobile-nav">{[{label:'Home',icon:Home},{label:'Explore',icon:Compass},{label:'Create',icon:Plus},{label:'Messages',icon:MessageCircle},{label:'Profile',icon:UserRound}].map(item=><button key={item.label} className={active===item.label?'mobile-active':''} onClick={()=>item.label==='Create'?setComposer(true):item.label==='Profile'?window.location.assign('/profile'):setActive(item.label)}><item.icon size={21}/><small>{item.label}</small></button>)}</nav>
   </main>;
 }
