@@ -128,3 +128,10 @@ CREATE INDEX IF NOT EXISTS poll_votes_post_option_idx ON poll_votes(post_id,opti
 
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS expires_at timestamptz;
 ALTER TABLE posts ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+
+CREATE TABLE IF NOT EXISTS login_rate_limits (
+  email_hash char(64) PRIMARY KEY,
+  attempts integer NOT NULL DEFAULT 0,
+  window_started_at timestamptz NOT NULL DEFAULT now(),
+  locked_until timestamptz
+);
