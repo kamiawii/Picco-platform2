@@ -42,7 +42,10 @@ export async function POST(request:NextRequest) {
     const title=String(body.title??"").trim().slice(0,80)||null;
     const created=await sql`INSERT INTO conversations (is_group,title,created_by) VALUES (${isGroup},${title},${user.id}) RETURNING id,is_group,title`;
     const conversation=created[0];
-    await sql`INSERT INTO conversation_members (conversation_id,user_id) VALUES (${conversation.id},${user.id}),${sql(ids.map((id:string)=>[conversation.id,id]))}`;
+    await sql`INSERT INTO conversation_members (conversation_id,user_id) VALUES (${conversation.id},${user.id})`;
+    for (const id of ids) {
+      await sql`INSERT INTO conversation_members (conversation_id,user_id) VALUES (${conversation.id},${id}) ON CONFLICT DO NOTHING`;
+    }
     return NextResponse.json({conversation},{status:201});
   } catch(e) { console.error("PICCO conversation create failed",e); return NextResponse.json({error:"Could not start this conversation."},{status:500}); }
 }
