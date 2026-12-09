@@ -34,12 +34,21 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const text = String(body.text ?? "").trim();
-    if (!text || text.length > 5000) {
-      return NextResponse.json({ error: "Posts must contain 1–5,000 characters." }, { status: 400 });
+    const mediaUrl = body.media_url ? String(body.media_url) : null;
+    const mediaType = body.media_type === "video" ? "video" : body.media_type === "image" ? "image" : null;
+    if ((!text && !mediaUrl) || text.length > 5000) {
+      return NextResponse.json({ error: "Add text or media. Text must be 5,000 characters or fewer." }, { status: 400 });
+    }
+    if (mediaUrl) {
+      let parsed: URL;
+      try { parsed = new URL(mediaUrl); } catch { return NextResponse.json({ error: "Invalid media URL." }, { status: 400 }); }
+      if (parsed.protocol !== "https:" || !parsed.hostname.endsWith(".public.blob.vercel-storage.com") || !mediaType) {
+        return NextResponse.json({ error: "Media must be uploaded to PICCO storage first." }, { status: 400 });
+      }
     }
 
-    const rows = await sql`INSERT INTO posts (author_id, body, visibility)
-      VALUES (${user.id}, ${text}, 'public')
+    const rows = await sql`INSERT INTO posts (author_id, body, media_url, media_type, visibility)
+      VALUES (${user.id}, ${text}, ${mediaUrl}, ${mediaType}, 'public')
       RETURNING id, body, media_url, media_type, created_at`;
     const post = rows[0];
     return NextResponse.json({
