@@ -108,3 +108,6 @@ CREATE TABLE IF NOT EXISTS content_reports (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS content_reports_status_idx ON content_reports(status,created_at DESC);
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS deletion_requested_at timestamptz;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS deletion_scheduled_at timestamptz;
