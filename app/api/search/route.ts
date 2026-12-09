@@ -21,9 +21,12 @@ export async function GET(request:NextRequest){
    AND (${type} <> 'shorts' OR p.media_type='video')
    AND (${type} <> 'music' OR p.post_type='music')
    ORDER BY p.created_at DESC LIMIT 20`:[];
+  const places=type==="all"||type==="places"?await sql`SELECT id,username,display_name,location,avatar_url FROM profiles
+   WHERE location ILIKE ${pattern} AND location IS NOT NULL AND id<>${user?.id??""}
+   AND NOT(id=ANY(${blocked})) ORDER BY display_name LIMIT 15`:[];
   const stories=type==="all"||type==="stories"?await sql`SELECT s.id,s.media_url,s.media_type,s.caption,s.expires_at,pr.username,pr.display_name
    FROM stories s JOIN profiles pr ON pr.id=s.author_id WHERE s.expires_at>now() AND (s.caption ILIKE ${pattern} OR pr.username ILIKE ${pattern}) AND NOT(s.author_id=ANY(${blocked}))
    AND (pr.is_private=false OR pr.id=${user?.id??""} OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=${user?.id??""} AND f.following_id=pr.id)) ORDER BY s.created_at DESC LIMIT 15`:[];
-  return NextResponse.json({people,posts,stories});
+  return NextResponse.json({people,posts,stories,places});
  }catch(e){console.error("PICCO search failed",e);return NextResponse.json({error:"Search is temporarily unavailable."},{status:500});}
 }
