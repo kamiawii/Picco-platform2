@@ -38,6 +38,15 @@ export async function POST(request:NextRequest) {
     const ids=targets.map((p:any)=>p.id);
     const blocked=await sql`SELECT 1 FROM user_blocks WHERE (blocker_id=${user.id} AND blocked_id=ANY(${ids})) OR (blocked_id=${user.id} AND blocker_id=ANY(${ids})) LIMIT 1`;
     if(blocked.length) return NextResponse.json({error:"A conversation cannot be started because of a block setting."},{status:403});
+    for (const targetId of ids) {
+      const pref = await sql`SELECT allow_messages FROM user_settings WHERE user_id=${targetId}`;
+      const mode = pref[0]?.allow_messages ?? "everyone";
+      if (mode === "none") return NextResponse.json({error:"One of these people does not accept new messages."},{status:403});
+      if (mode === "following") {
+        const allowed = await sql`SELECT 1 FROM follows WHERE follower_id=${targetId} AND following_id=${user.id}`;
+        if (!allowed.length) return NextResponse.json({error:"One of these people only accepts messages from accounts they follow."},{status:403});
+      }
+    }
     const isGroup=ids.length>1;
     const title=String(body.title??"").trim().slice(0,80)||null;
     const created=await sql`INSERT INTO conversations (is_group,title,created_by) VALUES (${isGroup},${title},${user.id}) RETURNING id,is_group,title`;
