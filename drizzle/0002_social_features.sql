@@ -111,3 +111,5 @@ CREATE INDEX IF NOT EXISTS content_reports_status_idx ON content_reports(status,
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS deletion_requested_at timestamptz;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS deletion_scheduled_at timestamptz;
+
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS duration_seconds integer;
