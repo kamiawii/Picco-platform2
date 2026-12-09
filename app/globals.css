@@ -168,3 +168,6 @@
 .post-head{position:relative}
 .post-menu{position:absolute;right:4px;top:35px;z-index:5;min-width:125px;padding:6px;background:white;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px #17233d1a;display:grid}
 .post-menu button{border:0;background:white;text-align:left;padding:9px 10px;font-size:11px;color:#52617a;border-radius:7px}.post-menu button:hover{background:#f3f6fb}
+
+
+.message-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.message-react{border:0;background:transparent;opacity:.55;padding:0;font-size:11px}.message-react.active{opacity:1}.message-reaction{font-size:9px;background:#e8efff;border-radius:10px;padding:3px 6px;color:#315cbb}
