@@ -17,6 +17,8 @@ async function followAction(context: Context, follow: boolean) {
     if (target[0].id === viewer.id) return NextResponse.json({ error: "You cannot follow yourself." }, { status: 400 });
     if (follow) {
       await sql`INSERT INTO follows (follower_id, following_id) VALUES (${viewer.id}, ${target[0].id}) ON CONFLICT DO NOTHING`;
+      await sql`INSERT INTO notifications(recipient_id,actor_id,kind,entity_id,message)
+        VALUES(${target[0].id},${viewer.id},'follow',${viewer.id},${viewer.display_name || viewer.username || "Someone"} || ' followed you')`;
     } else {
       await sql`DELETE FROM follows WHERE follower_id = ${viewer.id} AND following_id = ${target[0].id}`;
     }
