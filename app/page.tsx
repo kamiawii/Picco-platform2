@@ -167,7 +167,7 @@ export default function HomePage() {
     }
   }
   async function publish() {
-    if (!draft.trim() && !mediaFile && postType!=='poll' && postType!=='location') return;
+    if (!draft.trim() && !mediaFile && !carouselFiles.length && postType!=='poll' && postType!=='location') return;
     setPublishError('');
     setUploading(true);
     try {
@@ -194,7 +194,7 @@ export default function HomePage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Could not publish your post.');
       const p = data.post;
-      const savedPost: Post = { id: String(p.id), name: p.display_name, handle: '@' + p.username, time: 'Just now', text: p.body, tag: 'Your post', likes: 0, comments: 0, image: p.media_url ?? undefined, postType:p.post_type, metadata:p.metadata, pollCounts:[], myPollVote:null };
+      const savedPost: Post = { id: String(p.id), name: p.display_name, handle: '@' + p.username, time: 'Just now', text: p.body, tag: 'Your post', likes: 0, comments: 0, image: p.media_url ?? undefined, postType:p.post_type, metadata:p.metadata, pollCounts:[], myPollVote:null, mediaItems:uploadedItems };
       setPosts(current => [savedPost, ...current]);
       setDraft(''); setMediaFile(null); setCarouselFiles([]); setPostType('text'); setPollOptions(['','']); setLocationText(''); setComposer(false);
     } catch (error) { setPublishError(error instanceof Error ? error.message : 'Could not publish your post.'); }
