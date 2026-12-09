@@ -48,6 +48,14 @@ export async function POST(request: NextRequest) {
     const mediaType = body.media_type === "video" ? "video" : body.media_type === "image" ? "image" : body.media_type === "audio" ? "audio" : null;
     const allowedTypes = ["text","photo","video","carousel","poll","music","location"];
     const postType = allowedTypes.includes(body.post_type) ? body.post_type : mediaType === "video" ? "video" : mediaType === "image" ? "photo" : "text";
+    let mediaItems: string[] | null = Array.isArray(body.media_items) ? body.media_items.map((v:unknown)=>String(v)) : null;
+    if (postType === "carousel") {
+      if (!mediaItems || mediaItems.length < 2 || mediaItems.length > 10) return NextResponse.json({error:"Carousels need 2–10 photos."},{status:400});
+      for (const item of mediaItems) {
+        try { const parsed = new URL(item); if (parsed.protocol !== "https:" || !parsed.hostname.endsWith(".public.blob.vercel-storage.com")) throw new Error(); }
+        catch { return NextResponse.json({error:"Every carousel photo must be uploaded to PICCO storage."},{status:400}); }
+      }
+    } else mediaItems = null;
     let metadata: Record<string, unknown> | null = body.metadata && typeof body.metadata === "object" ? body.metadata : null;
     if (postType === "poll") {
       const options = Array.isArray(metadata?.options) ? metadata.options.map((v) => String(v).trim()).filter(Boolean) : [];
@@ -76,9 +84,9 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const rows = await sql`INSERT INTO posts (author_id, body, media_url, media_type, duration_seconds, post_type, metadata, visibility)
-      VALUES (${user.id}, ${text}, ${mediaUrl}, ${mediaType}, ${durationSeconds}, ${postType}, ${metadata ? JSON.stringify(metadata) : null}::jsonb, 'public')
-      RETURNING id, body, media_url, media_type, duration_seconds, post_type, metadata, created_at`;
+    const rows = await sql`INSERT INTO posts (author_id, body, media_url, media_type, duration_seconds, post_type, metadata, media_items, visibility)
+      VALUES (${user.id}, ${text}, ${mediaUrl}, ${mediaType}, ${durationSeconds}, ${postType}, ${metadata ? JSON.stringify(metadata) : null}::jsonb, ${mediaItems ? JSON.stringify(mediaItems) : null}::jsonb, 'public')
+      RETURNING id, body, media_url, media_type, duration_seconds, post_type, metadata, media_items, created_at`;
     const post = rows[0];
     const mentioned = [...text.matchAll(/@([a-z0-9_]{3,30})/gi)].map(match=>match[1].toLowerCase());
     if (mentioned.length) {
