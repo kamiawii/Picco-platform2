@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
   try {
     const user = await getCurrentUser();
     const shortsOnly = new URL(request.url).searchParams.get("type") === "shorts";
-    const rows = await sql`SELECT p.id, p.body, p.media_url, p.media_type, p.duration_seconds, p.created_at,
+    const rows = await sql`SELECT p.id, p.body, p.media_url, p.media_type, p.duration_seconds, p.post_type, p.metadata, p.media_items, p.created_at,
       pr.username, pr.display_name, pr.avatar_url,
       (SELECT count(*)::int FROM likes l WHERE l.post_id = p.id) AS likes,
       (SELECT count(*)::int FROM comments c WHERE c.post_id = p.id) AS comments,
@@ -43,11 +43,26 @@ export async function POST(request: NextRequest) {
     const text = String(body.text ?? "").trim();
     const mediaUrl = body.media_url ? String(body.media_url) : null;
     const mediaType = body.media_type === "video" ? "video" : body.media_type === "image" ? "image" : null;
+    const allowedTypes = ["text","photo","video","carousel","poll","music","location"];
+    const postType = allowedTypes.includes(body.post_type) ? body.post_type : mediaType === "video" ? "video" : mediaType === "image" ? "photo" : "text";
+    let metadata: Record<string, unknown> | null = body.metadata && typeof body.metadata === "object" ? body.metadata : null;
+    if (postType === "poll") {
+      const options = Array.isArray(metadata?.options) ? metadata.options.map((v) => String(v).trim()).filter(Boolean) : [];
+      if (options.length < 2 || options.length > 4 || options.some((v) => v.length > 80)) {
+        return NextResponse.json({ error: "Polls need 2–4 options, each 80 characters or fewer." }, { status: 400 });
+      }
+      metadata = { options };
+    }
+    if (postType === "location") {
+      const location = String(metadata?.location ?? "").trim().slice(0,120);
+      if (!location) return NextResponse.json({ error: "Add a location for this post." }, { status: 400 });
+      metadata = { location };
+    }
     const durationSeconds = Number.isFinite(Number(body.duration_seconds)) ? Math.round(Number(body.duration_seconds)) : null;
     if (mediaType === "video" && durationSeconds !== null && (durationSeconds < 1 || durationSeconds > 600)) {
       return NextResponse.json({ error: "PICCO Shorts videos must be 10 minutes or shorter." }, { status: 400 });
     }
-    if ((!text && !mediaUrl) || text.length > 5000) {
+    if ((!text && !mediaUrl && postType !== "poll") || text.length > 5000) {
       return NextResponse.json({ error: "Add text or media. Text must be 5,000 characters or fewer." }, { status: 400 });
     }
     if (mediaUrl) {
@@ -58,9 +73,9 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const rows = await sql`INSERT INTO posts (author_id, body, media_url, media_type, duration_seconds, visibility)
-      VALUES (${user.id}, ${text}, ${mediaUrl}, ${mediaType}, ${durationSeconds}, 'public')
-      RETURNING id, body, media_url, media_type, duration_seconds, created_at`;
+    const rows = await sql`INSERT INTO posts (author_id, body, media_url, media_type, duration_seconds, post_type, metadata, visibility)
+      VALUES (${user.id}, ${text}, ${mediaUrl}, ${mediaType}, ${durationSeconds}, ${postType}, ${metadata ? JSON.stringify(metadata) : null}::jsonb, 'public')
+      RETURNING id, body, media_url, media_type, duration_seconds, post_type, metadata, created_at`;
     const post = rows[0];
     return NextResponse.json({
       post: {
