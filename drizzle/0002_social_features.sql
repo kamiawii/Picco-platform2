@@ -145,3 +145,5 @@ CREATE TABLE IF NOT EXISTS media_uploads (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS media_uploads_user_created_idx ON media_uploads(user_id,created_at DESC);
+
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS last_active_at timestamptz;
