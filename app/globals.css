@@ -74,3 +74,5 @@
 .profile-post p{font-size:13px;line-height:1.6}.profile-post img{width:100%;border-radius:10px;max-height:340px;object-fit:cover}.profile-post small{font-size:10px;color:var(--muted)}
 .profile-message{font-size:12px;color:var(--muted);padding:18px 0}
 @media(max-width:600px){.profile-page{padding:0 14px 45px}.profile-cover{height:115px}.profile-main{padding:0 16px 18px}.profile-avatar{width:86px;height:86px;margin-top:-43px}.profile-stats{gap:13px}}
+
+.profile-mini{text-decoration:none;color:inherit}
