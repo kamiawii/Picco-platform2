@@ -200,3 +200,5 @@
 @media(max-width:600px){.post-carousel img{flex-basis:88%;width:88%;height:250px}}
 
 .profile-edit-form select,.profile-edit-form input[type=file]{border:1px solid var(--line);border-radius:9px;padding:10px;background:white;font:inherit;font-size:11px;color:var(--ink)}
+
+.settings-logout{border:1px solid var(--line);background:white;color:#52617a;border-radius:9px;padding:10px 13px;font-size:11px;font-weight:700;margin-top:8px}
