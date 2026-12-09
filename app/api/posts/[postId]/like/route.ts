@@ -18,13 +18,17 @@ async function changeLike(request: NextRequest, context: RouteContext, liked: bo
     }
 
     if (liked) {
-      await sql`INSERT INTO likes (post_id, user_id)
+      const inserted = await sql`INSERT INTO likes (post_id, user_id)
         SELECT ${postId}, ${user.id}
         WHERE EXISTS (SELECT 1 FROM posts WHERE id = ${postId})
-        ON CONFLICT (post_id, user_id) DO NOTHING`;
-      await sql`INSERT INTO notifications(recipient_id,actor_id,kind,entity_id,message)
-        SELECT author_id,${user.id},'like',${postId},${user.display_name || user.username || "Someone"} || ' liked your post'
-        FROM posts WHERE id=${postId} AND author_id<>${user.id}`;
+        ON CONFLICT (post_id, user_id) DO NOTHING RETURNING post_id`;
+      const exists = await sql`SELECT 1 FROM posts WHERE id=${postId}`;
+      if (!exists.length) return NextResponse.json({ error: "Post not found." }, { status: 404 });
+      if (inserted.length) {
+        await sql`INSERT INTO notifications(recipient_id,actor_id,kind,entity_id,message)
+          SELECT author_id,${user.id},'like',${postId},${user.display_name || user.username || "Someone"} || ' liked your post'
+          FROM posts WHERE id=${postId} AND author_id<>${user.id}`;
+      }
     } else {
       await sql`DELETE FROM likes WHERE post_id = ${postId} AND user_id = ${user.id}`;
     }
