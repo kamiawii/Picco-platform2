@@ -28,6 +28,13 @@ export default function MessagesPage(){
   catch(e){setError(e instanceof Error?e.message:'Could not load this conversation.');}
  }
  useEffect(()=>{loadConversations();},[]);
+ useEffect(()=>{
+  if(!selected)return;
+  let active=true;
+  const refresh=async()=>{try{const r=await fetch('/api/conversations/'+selected+'/messages');const d=await r.json();if(r.ok&&active)setMessages(d.messages??[]);}catch{}};
+  const timer=setInterval(refresh,5000);
+  return ()=>{active=false;clearInterval(timer);};
+ },[selected]);
  async function send(e:FormEvent){
   e.preventDefault();if(!selected||!draft.trim()||busy)return;
   setBusy(true);setError('');
