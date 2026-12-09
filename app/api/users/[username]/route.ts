@@ -18,12 +18,14 @@ export async function GET(_request: NextRequest, context: Context) {
       (SELECT count(*)::int FROM follows f WHERE f.following_id = p.id) AS followers_count,
       (SELECT count(*)::int FROM follows f WHERE f.follower_id = p.id) AS following_count,
       EXISTS(SELECT 1 FROM follows f WHERE f.follower_id = ${viewer?.id ?? ""} AND f.following_id = p.id) AS following,
-      EXISTS(SELECT 1 FROM follow_requests fr WHERE fr.requester_id = ${viewer?.id ?? ""} AND fr.target_id = p.id) AS follow_requested
+      EXISTS(SELECT 1 FROM follow_requests fr WHERE fr.requester_id = ${viewer?.id ?? ""} AND fr.target_id = p.id) AS follow_requested,
+      EXISTS(SELECT 1 FROM user_blocks b WHERE b.blocker_id=${viewer?.id ?? ""} AND b.blocked_id=p.id) AS blocked_by_me,
+      EXISTS(SELECT 1 FROM user_blocks b WHERE b.blocker_id=p.id AND b.blocked_id=${viewer?.id ?? ""}) AS blocked_me
       FROM profiles p LEFT JOIN user_settings us ON us.user_id=p.id WHERE lower(p.username) = lower(${username}) LIMIT 1`;
     if (!rows.length) return NextResponse.json({ error: "Profile not found." }, { status: 404 });
     const profile = rows[0];
     const isOwner = viewer?.id === profile.id;
-    const canView = !profile.is_private || isOwner || Boolean(profile.following);
+    const canView = !profile.blocked_by_me && !profile.blocked_me && (!profile.is_private || isOwner || Boolean(profile.following));
     const posts = canView ? await sql`SELECT id, body, media_url, media_type, created_at,
       (SELECT count(*)::int FROM likes l WHERE l.post_id = p.id) AS likes,
       (SELECT count(*)::int FROM comments c WHERE c.post_id = p.id) AS comments
