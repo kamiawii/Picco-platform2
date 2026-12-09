@@ -63,6 +63,14 @@ export async function POST(request: NextRequest, context: RouteContext) {
     await sql`INSERT INTO notifications(recipient_id,actor_id,kind,entity_id,message)
       SELECT author_id,${user.id},'comment',${postId},${user.display_name || user.username || "Someone"} || ' commented on your post'
       FROM posts WHERE id=${postId} AND author_id<>${user.id}`;
+    const mentioned=[...text.matchAll(/@([a-z0-9_]{3,30})/gi)].map(match=>match[1].toLowerCase());
+    if(mentioned.length){
+      await sql`INSERT INTO notifications(recipient_id,actor_id,kind,entity_id,message)
+        SELECT p.id,${user.id},'mention',${postId},${user.display_name || user.username || "Someone"} || ' mentioned you in a comment'
+        FROM profiles p LEFT JOIN user_settings us ON us.user_id=p.id
+        WHERE lower(p.username)=ANY(${mentioned}) AND p.id<>${user.id} AND COALESCE(us.allow_mentions,true)=true
+          AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_id=p.id AND b.blocked_id=${user.id}) OR (b.blocked_id=p.id AND b.blocker_id=${user.id}))`;
+    }
     return NextResponse.json({ comment: { ...rows[0], username: user.username, display_name: user.display_name, avatar_url: user.avatar_url } }, { status: 201 });
   } catch (error) {
     console.error("PICCO comment creation failed", error);
