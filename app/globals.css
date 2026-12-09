@@ -143,3 +143,5 @@
 @media(max-width:600px){.saved-page,.explore-page{padding:0 14px 45px}.explore-story-grid{grid-template-columns:repeat(2,1fr)}}
 
 .account-form select{height:46px;border:1px solid #dfe5ef;border-radius:10px;padding:0 13px;outline:none;color:#17233d;font-size:13px;background:white}.account-form select:focus{border-color:#2864e8;box-shadow:0 0 0 3px #2864e815}
+
+.deletion-group p{font-size:11px;line-height:1.6;color:var(--muted)}.deletion-group button{border:1px solid #f0c8cf;background:#fff5f6;color:#a52f45;border-radius:9px;padding:10px 13px;font-size:11px;font-weight:750}
