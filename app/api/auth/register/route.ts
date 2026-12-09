@@ -14,6 +14,7 @@ export async function POST(request: NextRequest) {
     const username = String(body.username ?? "").trim().toLowerCase();
     const displayName = String(body.displayName ?? "").trim();
     const password = String(body.password ?? "");
+    const accountType = ["personal","creator","business"].includes(body.accountType) ? body.accountType : "personal";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
       return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
     if (!/^[a-z0-9_]{3,30}$/.test(username))
@@ -28,8 +29,13 @@ export async function POST(request: NextRequest) {
 
     const id = randomUUID();
     const passwordHash = await hashPassword(password);
-    await sql`INSERT INTO users (id, email, password_hash) VALUES (${id}, ${email}, ${passwordHash})`;
-    await sql`INSERT INTO profiles (id, username, display_name) VALUES (${id}, ${username}, ${displayName})`;
+    const created = await sql`WITH new_user AS (
+      INSERT INTO users (id, email, password_hash) VALUES (${id}, ${email}, ${passwordHash}) RETURNING id
+    ), new_profile AS (
+      INSERT INTO profiles (id, username, display_name, account_type)
+      SELECT id, ${username}, ${displayName}, ${accountType} FROM new_user RETURNING id
+    ) SELECT id FROM new_profile`;
+    if (!created.length) throw new Error("Account creation did not complete.");
     await createSession(id);
     return NextResponse.json({ user: { id, email, username, displayName } }, { status: 201 });
   } catch (error) {
