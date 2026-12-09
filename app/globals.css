@@ -94,3 +94,10 @@
 .messages-error{font-size:12px;color:#b33b52;padding:10px;background:#fff0f2;border-radius:9px}
 .new-conversation{display:flex;gap:10px;align-items:end;padding:13px;border:1px solid var(--line);border-radius:12px;margin-top:14px}.new-conversation label{display:grid;gap:6px;flex:1;font-size:11px;font-weight:700}.new-conversation button{height:40px;font-size:11px}
 @media(max-width:700px){.messages-page{padding:0 12px}.messages-layout{grid-template-columns:1fr;min-height:calc(100svh - 100px)}.conversation-list{border-right:0;border-bottom:1px solid var(--line);max-height:35svh;overflow:auto}.message-thread{min-height:50svh}.new-conversation{align-items:stretch;flex-direction:column}.new-conversation button{height:40px}}
+
+
+.media-picker{display:flex;align-items:center;gap:5px;color:#72809a;font-size:11px;cursor:pointer;position:relative}
+.media-picker input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.media-picker:focus-within{outline:2px solid var(--blue);outline-offset:4px;border-radius:4px}
+.selected-media{font-size:10px;color:#61708a;margin:10px 0 0;overflow-wrap:anywhere}
+.post-image video{width:100%}
