@@ -17,7 +17,7 @@ async function readVideoDuration(file: File): Promise<number> {
     video.src=url;
   });
 }
-const nav = [{label:'Home',icon:Home},{label:'Explore',icon:Compass},{label:'Shorts',icon:Video},{label:'Messages',icon:MessageCircle},{label:'Notifications',icon:Bell},{label:'Saved',icon:Bookmark}];
+const nav = [{label:'Home',icon:Home},{label:'Explore',icon:Compass},{label:'Shorts',icon:Video},{label:'News',icon:Newspaper},{label:'Messages',icon:MessageCircle},{label:'Notifications',icon:Bell},{label:'Saved',icon:Bookmark}];
 
 export default function HomePage() {
   const [posts,setPosts] = useState<Post[]>([]);
@@ -193,7 +193,7 @@ export default function HomePage() {
     <aside className="left-rail">
       <a className="brand" href="#"><span className="brand-symbol">P</span><span>PICCO</span></a>
       <Link className="profile-mini" href="/profile"><div className="avatar avatar-blue">P</div><div><b>Your profile</b><small>Open your account</small></div><MoreHorizontal size={18}/></Link>
-      <nav className="side-nav">{nav.map(item => <button key={item.label} className={active===item.label?'nav-item selected':'nav-item'} onClick={()=>item.label==='Messages'?window.location.assign('/messages'):item.label==='Notifications'?window.location.assign('/notifications'):item.label==='Saved'?window.location.assign('/saved'):item.label==='Explore'?window.location.assign('/explore'):item.label==='Shorts'?window.location.assign('/shorts'):setActive(item.label)}><item.icon size={20}/>{item.label}{item.label==='Notifications' && <i className="notification-dot"/>}</button>)}</nav>
+      <nav className="side-nav">{nav.map(item => <button key={item.label} className={active===item.label?'nav-item selected':'nav-item'} onClick={()=>item.label==='Messages'?window.location.assign('/messages'):item.label==='Notifications'?window.location.assign('/notifications'):item.label==='Saved'?window.location.assign('/saved'):item.label==='Explore'?window.location.assign('/explore'):item.label==='Shorts'?window.location.assign('/shorts'):item.label==='News'?window.location.assign('/news'):setActive(item.label)}><item.icon size={20}/>{item.label}{item.label==='Notifications' && <i className="notification-dot"/>}</button>)}</nav>
       <button className="primary-button compose-wide" onClick={()=>setComposer(true)}><Plus size={19}/> Create post</button>
       <div className="side-bottom"><button className="nav-item" onClick={()=>window.location.assign('/settings')}><Settings size={20}/> Settings</button><p>Made for moments that matter.</p><small>© 2026 PICCO</small></div>
     </aside>
@@ -202,7 +202,7 @@ export default function HomePage() {
       <header className="mobile-header"><button onClick={()=>setMobileMenu(!mobileMenu)} aria-label="Open menu"><Menu/></button><a className="brand" href="#"><span className="brand-symbol">P</span><span>PICCO</span></a><button aria-label="Notifications"><Bell/></button></header>
       <div className="topbar"><div><span className="eyebrow">YOUR WORLD, YOUR WAY</span><h1>{active === 'Home' ? 'Your feed' : active}</h1></div><label className="searchbox"><Search size={18}/><input placeholder="Search PICCO" value={query} onChange={e=>setQuery(e.target.value)}/>{query && <button onClick={()=>setQuery('')} aria-label="Clear search"><X size={15}/></button>}</label></div>
 
-      <section className="news-card"><div className="news-copy"><span className="news-label"><Sparkles size={14}/> TOP NEWS</span><h2>Stories shaping the world today.</h2><p>Catch up on ideas, people and moments worth sharing.</p><button onClick={()=>setActive('News')}>Explore the headlines <span>→</span></button></div><div className="news-art"><span className="news-orbit orbit-one"/><span className="news-orbit orbit-two"/><span className="news-pill">PICCO / NOW</span><Newspaper size={76} strokeWidth={1.1}/></div></section>
+      <section className="news-card"><div className="news-copy"><span className="news-label"><Sparkles size={14}/> TOP NEWS</span><h2>Stories shaping the world today.</h2><p>Catch up on ideas, people and moments worth sharing.</p><button onClick={()=>window.location.assign('/news')}>Explore the headlines <span>→</span></button></div><div className="news-art"><span className="news-orbit orbit-one"/><span className="news-orbit orbit-two"/><span className="news-pill">PICCO / NOW</span><Newspaper size={76} strokeWidth={1.1}/></div></section>
 
       <section className="stories-section"><div className="section-heading"><h2>Stories</h2><button onClick={()=>window.location.assign('/stories')}>See all</button></div><div className="stories-row">{stories.map((s,i)=><button key={s.name} className="story" onClick={()=>window.location.assign('/stories')}><span className={s.own?'story-ring own':'story-ring'}><span className={s.own?'story-avatar own-avatar':'story-avatar'}>{s.initial}</span></span><small>{s.name}</small></button>)}</div></section>
 
