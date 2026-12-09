@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
     const email = String(body.email ?? "").trim().toLowerCase();
     const password = String(body.password ?? "");
     if (!email || !password) return NextResponse.json({ error: "Email and password are required." }, { status: 400 });
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254 || password.length > 200)
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || password.length > 200)
       return NextResponse.json({ error: "Email or password is incorrect." }, { status: 401 });
     const emailHash = createHash("sha256").update(email).digest("hex");
     await sql`INSERT INTO login_rate_limits(email_hash) VALUES(${emailHash}) ON CONFLICT(email_hash) DO NOTHING`;
