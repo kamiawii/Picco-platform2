@@ -6,6 +6,7 @@ export const dynamic="force-dynamic";
 type Context={params:Promise<{conversationId:string;messageId:string}>};
 const reactions=["❤️","😂","👍","😮","😢","🔥"];
 async function authorize(conversationId:string,messageId:string,userId:string){
+ if(!sql) return false;
  const rows=await sql`SELECT 1 FROM conversation_members cm JOIN messages m ON m.conversation_id=cm.conversation_id
  WHERE cm.conversation_id=${conversationId} AND m.id=${messageId} AND cm.user_id=${userId} LIMIT 1`;
  return rows.length>0;
