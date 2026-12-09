@@ -16,7 +16,8 @@ export async function GET(_request: NextRequest, context: Context) {
       (SELECT count(*)::int FROM posts po WHERE po.author_id = p.id AND po.visibility = 'public') AS posts_count,
       (SELECT count(*)::int FROM follows f WHERE f.following_id = p.id) AS followers_count,
       (SELECT count(*)::int FROM follows f WHERE f.follower_id = p.id) AS following_count,
-      EXISTS(SELECT 1 FROM follows f WHERE f.follower_id = ${viewer?.id ?? ""} AND f.following_id = p.id) AS following
+      EXISTS(SELECT 1 FROM follows f WHERE f.follower_id = ${viewer?.id ?? ""} AND f.following_id = p.id) AS following,
+      EXISTS(SELECT 1 FROM follow_requests fr WHERE fr.requester_id = ${viewer?.id ?? ""} AND fr.target_id = p.id) AS follow_requested
       FROM profiles p WHERE lower(p.username) = lower(${username}) LIMIT 1`;
     if (!rows.length) return NextResponse.json({ error: "Profile not found." }, { status: 404 });
     const profile = rows[0];
