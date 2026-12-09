@@ -101,3 +101,14 @@
 .media-picker:focus-within{outline:2px solid var(--blue);outline-offset:4px;border-radius:4px}
 .selected-media{font-size:10px;color:#61708a;margin:10px 0 0;overflow-wrap:anywhere}
 .post-image video{width:100%}
+
+
+.stories-page{max-width:900px;margin:auto;min-height:100vh;padding:0 22px 60px;background:white}
+.stories-header{height:68px;display:flex;align-items:center;gap:18px;border-bottom:1px solid var(--line)}.stories-header a{color:var(--navy)}.stories-header h1{font-size:19px}
+.story-create{margin:20px 0;padding:18px;border:1px solid var(--line);border-radius:15px;display:grid;gap:12px}.story-create h2{font-size:14px;margin:0}
+.story-file{display:flex;align-items:center;gap:8px;border:1px dashed #cbd6e8;border-radius:10px;padding:13px;color:#526580;font-size:12px;cursor:pointer}.story-file input{max-width:210px;font-size:10px}
+.story-caption{border:1px solid var(--line);border-radius:10px;padding:12px;font-size:12px}.story-create button{border:0;border-radius:10px;background:var(--blue);color:white;padding:12px;font-size:12px;font-weight:700}.story-create button:disabled{opacity:.5}
+.story-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:14px}.story-tile{border:0;background:#f7f9fd;border-radius:14px;padding:9px;text-align:left;color:var(--ink);display:grid;gap:5px;min-width:0}.story-media{height:220px;position:relative;border-radius:10px;overflow:hidden;background:#e8efff}.story-media img,.story-media video{width:100%;height:100%;object-fit:cover}.story-tile b{font-size:11px}.story-tile small{font-size:9px;color:var(--muted)}.story-tile p{font-size:10px;line-height:1.4;margin:3px 0}
+.story-viewed,.story-unviewed{position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:50%;border:1px solid white}.story-viewed{background:#aab5c8}.story-unviewed{background:#2864e8}
+.story-empty,.stories-error{font-size:12px;color:var(--muted);padding:20px}.stories-error{color:#b33b52;background:#fff0f2;border-radius:9px}
+@media(max-width:600px){.stories-page{padding:0 14px 45px}.story-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.story-media{height:190px}}
