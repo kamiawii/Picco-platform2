@@ -17,7 +17,13 @@ export async function GET(request: NextRequest) {
       EXISTS(SELECT 1 FROM likes mine WHERE mine.post_id = p.id AND mine.user_id = ${user?.id ?? ""}) AS liked_by_me
       FROM posts p
       JOIN profiles pr ON pr.id = p.author_id
-      WHERE p.visibility = 'public' AND (NOT ${shortsOnly} OR (p.media_type='video' AND COALESCE(p.duration_seconds,0)<=600))
+      WHERE p.visibility = 'public'
+        AND (pr.is_private = false OR pr.id = ${user?.id ?? ""} OR EXISTS(
+          SELECT 1 FROM follows f WHERE f.follower_id=${user?.id ?? ""} AND f.following_id=pr.id))
+        AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE
+          (b.blocker_id=${user?.id ?? ""} AND b.blocked_id=pr.id) OR
+          (b.blocked_id=${user?.id ?? ""} AND b.blocker_id=pr.id))
+        AND (NOT ${shortsOnly} OR (p.media_type='video' AND COALESCE(p.duration_seconds,0)<=600))
       ORDER BY p.created_at DESC
       LIMIT 50`;
     return NextResponse.json({ posts: rows });
