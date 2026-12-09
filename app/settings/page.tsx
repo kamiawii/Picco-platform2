@@ -1,15 +1,22 @@
 'use client';
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {ArrowLeft,Shield,Eye,MessageCircle,Phone,AtSign,Tag} from 'lucide-react';
 type Settings={activity_status:boolean;last_seen:boolean;read_receipts:boolean;allow_tags:boolean;allow_mentions:boolean;is_private:boolean;allow_messages:string;allow_calls:string};
 const defaults:Settings={activity_status:true,last_seen:true,read_receipts:true,allow_tags:true,allow_mentions:true,is_private:false,allow_messages:'everyone',allow_calls:'everyone'};
 export default function SettingsPage(){
+ const router=useRouter();
  const [settings,setSettings]=useState<Settings>(defaults);const [loading,setLoading]=useState(true);const [saving,setSaving]=useState(false);const [error,setError]=useState('');const [success,setSuccess]=useState('');
  useEffect(()=>{fetch('/api/account/deletion').then(r=>r.json()).then(d=>setDeletionDate(d.deletion?.deletion_scheduled_at??null)).catch(()=>{});},[]);
  useEffect(()=>{fetch('/api/settings').then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not load settings.');setSettings({...defaults,...d.settings});}).catch(e=>setError(e instanceof Error?e.message:'Could not load settings.')).finally(()=>setLoading(false));},[]);
  function toggle(key:keyof Settings){setSettings(s=>({...s,[key]:!s[key as keyof Settings]}));}
  async function save(){setSaving(true);setError('');setSuccess('');try{const r=await fetch('/api/settings',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(settings)});const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not save settings.');setSettings({...defaults,...d.settings});setSuccess('Your privacy settings have been saved.');}catch(e){setError(e instanceof Error?e.message:'Could not save settings.');}finally{setSaving(false);}}
+ async function logout(){
+  setSaving(true);
+  try{await fetch('/api/auth/logout',{method:'POST'});router.push('/account');router.refresh();}
+  finally{setSaving(false);}
+ }
  async function requestDeletion(){
   if(!window.confirm('Schedule your PICCO account for deletion in 30 days? You can cancel during the grace period.'))return;
   setDeletionBusy(true);setError('');setSuccess('');
@@ -29,7 +36,7 @@ export default function SettingsPage(){
  <section className="settings-group"><h2>Calls</h2><label className="setting-select"><span><Phone size={18}/> Who can call you?</span><select value={settings.allow_calls} onChange={e=>setSettings(s=>({...s,allow_calls:e.target.value}))}><option value="everyone">Everyone</option><option value="following">People you follow</option><option value="none">Nobody</option></select></label></section>
  <button className="settings-save" onClick={save} disabled={saving}>{saving?'Saving…':'Save privacy settings'}</button>
  <section className="settings-group deletion-group"><h2>Account deletion</h2>{deletionDate?<><p>Your account is scheduled for deletion on {new Date(deletionDate).toLocaleString()}. You can cancel during the 30-day grace period.</p><button onClick={cancelDeletion} disabled={deletionBusy}>Cancel account deletion</button></>:<><p>Request deletion of your PICCO account. Your account and data will be permanently deleted after a 30-day grace period.</p><button onClick={requestDeletion} disabled={deletionBusy}>Request account deletion</button></>}</section></>}
- <section className="settings-group"><h2>Account controls</h2><Link className="settings-link" href="/blocked">Manage blocked accounts</Link><Link className="settings-link" href="/follow-requests">Review follow requests</Link></section>
+ <section className="settings-group"><h2>Account controls</h2><Link className="settings-link" href="/blocked">Manage blocked accounts</Link><Link className="settings-link" href="/follow-requests">Review follow requests</Link><button className="settings-logout" onClick={logout} disabled={saving}>Sign out of PICCO</button></section>
  {error&&<p className="settings-error">{error}</p>}{success&&<p className="settings-success">{success}</p>}
  </main>;
 }
