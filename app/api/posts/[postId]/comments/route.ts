@@ -41,6 +41,9 @@ export async function POST(request: NextRequest, context: RouteContext) {
       WHERE EXISTS (SELECT 1 FROM posts WHERE id = ${postId})
       RETURNING id, body, created_at`;
     if (!rows.length) return NextResponse.json({ error: "Post not found." }, { status: 404 });
+    await sql`INSERT INTO notifications(recipient_id,actor_id,kind,entity_id,message)
+      SELECT author_id,${user.id},'comment',${postId},${user.display_name || user.username || "Someone"} || ' commented on your post'
+      FROM posts WHERE id=${postId} AND author_id<>${user.id}`;
     return NextResponse.json({ comment: { ...rows[0], username: user.username, display_name: user.display_name, avatar_url: user.avatar_url } }, { status: 201 });
   } catch (error) {
     console.error("PICCO comment creation failed", error);
