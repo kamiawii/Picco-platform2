@@ -61,11 +61,11 @@ export async function POST(request: NextRequest) {
       if (!location) return NextResponse.json({ error: "Add a location for this post." }, { status: 400 });
       metadata = { location };
     }
-    const durationSeconds = Number.isFinite(Number(body.duration_seconds)) ? Math.round(Number(body.duration_seconds)) : null;
+    const durationSeconds = body.duration_seconds == null ? null : Number.isFinite(Number(body.duration_seconds)) ? Math.round(Number(body.duration_seconds)) : null;
     if (mediaType === "video" && durationSeconds !== null && (durationSeconds < 1 || durationSeconds > 600)) {
       return NextResponse.json({ error: "PICCO Shorts videos must be 10 minutes or shorter." }, { status: 400 });
     }
-    if ((!text && !mediaUrl && postType !== "poll") || text.length > 5000) {
+    if ((!text && !mediaUrl && postType !== "poll" && postType !== "location") || text.length > 5000) {
       return NextResponse.json({ error: "Add text or media. Text must be 5,000 characters or fewer." }, { status: 400 });
     }
     if (mediaUrl) {
