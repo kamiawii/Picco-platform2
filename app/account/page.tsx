@@ -13,6 +13,7 @@ export default function AccountPage() {
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
+  const [accountType, setAccountType] = useState('personal');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -27,7 +28,7 @@ export default function AccountPage() {
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
         body: JSON.stringify(mode === 'register'
-          ? { email, password, username, displayName }
+          ? { email, password, username, displayName, accountType }
           : { email, password }),
       });
       const data = await response.json();
@@ -56,6 +57,7 @@ export default function AccountPage() {
         {mode === 'register' && <>
           <label>Display name<input autoComplete="name" required maxLength={60} value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="How people will see you"/></label>
           <label>Username<input autoComplete="username" required minLength={3} maxLength={30} pattern="[A-Za-z0-9_]+" value={username} onChange={e=>setUsername(e.target.value)} placeholder="Choose a username"/><small>3–30 characters. Letters, numbers and underscores.</small></label>
+          <label>Account type<select value={accountType} onChange={e=>setAccountType(e.target.value)}><option value="personal">Personal</option><option value="creator">Creator</option><option value="business">Business</option></select><small>You can use PICCO with the account type that fits you.</small></label>
         </>}
         <label>Email address<input type="email" autoComplete="email" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label>
         <label>Password<input type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} required minLength={mode === 'register' ? 12 : 1} maxLength={200} value={password} onChange={e=>setPassword(e.target.value)} placeholder={mode === 'register' ? 'At least 12 characters' : 'Your password'}/>{mode === 'register' && <small>Use at least 12 characters.</small>}</label>
