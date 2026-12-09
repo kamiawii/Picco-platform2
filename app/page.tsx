@@ -1,27 +1,58 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Bell, Bookmark, Compass, Home, ImagePlus, MessageCircle, MoreHorizontal, Plus, Search, Send, Settings, Smile, Video, Heart, MessageSquare, Share2, X, Sparkles, Newspaper, UserRound, Menu } from 'lucide-react';
 
-type Post = { id: number; name: string; handle: string; time: string; text: string; tag: string; likes: number; comments: number; image?: string; };
+type Post = { id: string; name: string; handle: string; time: string; text: string; tag: string; likes: number; comments: number; image?: string; };
 const initialPosts: Post[] = [
-  { id: 1, name: 'PICCO Creators', handle: '@piccocreators', time: '12 min ago', text: 'Your next big idea starts with one post. Welcome to a new space to connect, create and discover. 💙', tag: 'Community', likes: 248, comments: 32, image: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=1200&q=80' },
-  { id: 2, name: 'Amina W.', handle: '@aminaw', time: '38 min ago', text: 'A little reminder to keep creating, even when nobody is watching. The work adds up. ✨', tag: 'Inspiration', likes: 86, comments: 14, image: 'https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1200&q=80' },
-  { id: 3, name: 'Tech Daily', handle: '@techdaily', time: '1 hr ago', text: 'What feature are you most excited to see on PICCO? Tell us below.', tag: 'Discussion', likes: 59, comments: 21 },
+  { id: '1', name: 'PICCO Creators', handle: '@piccocreators', time: '12 min ago', text: 'Your next big idea starts with one post. Welcome to a new space to connect, create and discover. 💙', tag: 'Community', likes: 248, comments: 32, image: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=1200&q=80' },
+  { id: '2', name: 'Amina W.', handle: '@aminaw', time: '38 min ago', text: 'A little reminder to keep creating, even when nobody is watching. The work adds up. ✨', tag: 'Inspiration', likes: 86, comments: 14, image: 'https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1200&q=80' },
+  { id: '3', name: 'Tech Daily', handle: '@techdaily', time: '1 hr ago', text: 'What feature are you most excited to see on PICCO? Tell us below.', tag: 'Discussion', likes: 59, comments: 21 },
 ];
 const stories = [{name:'Your story',initial:'+',own:true},{name:'Amina',initial:'A'},{name:'Brian',initial:'B'},{name:'Nia',initial:'N'},{name:'Kevin',initial:'K'},{name:'Zuri',initial:'Z'},{name:'Musa',initial:'M'}];
 const nav = [{label:'Home',icon:Home},{label:'Explore',icon:Compass},{label:'Messages',icon:MessageCircle},{label:'Notifications',icon:Bell},{label:'Saved',icon:Bookmark}];
 
 export default function HomePage() {
   const [posts,setPosts] = useState(initialPosts);
-  const [liked,setLiked] = useState<number[]>([]);
+  const [liked,setLiked] = useState<string[]>([]);
+  const [publishError,setPublishError] = useState('');
+  const [loadingPosts,setLoadingPosts] = useState(true);
+  useEffect(() => {
+    let active = true;
+    fetch('/api/posts').then(async response => {
+      if (!response.ok) throw new Error('Could not load posts');
+      const data = await response.json();
+      if (!active) return;
+      const saved = (data.posts ?? []).map((p: any) => ({
+        id: String(p.id), name: p.display_name, handle: '@' + p.username,
+        time: new Date(p.created_at).toLocaleString(), text: p.body,
+        tag: 'Community', likes: Number(p.likes ?? 0), comments: Number(p.comments ?? 0),
+        image: p.media_url ?? undefined,
+      }));
+      setPosts(saved.length ? saved : initialPosts);
+    }).catch(() => { if (active) setPosts(initialPosts); })
+      .finally(() => { if (active) setLoadingPosts(false); });
+    return () => { active = false; };
+  }, []);
   const [active,setActive] = useState('Home');
   const [query,setQuery] = useState('');
   const [composer,setComposer] = useState(false);
   const [draft,setDraft] = useState('');
   const [mobileMenu,setMobileMenu] = useState(false);
   const filtered = useMemo(() => posts.filter(p => (p.text + p.name + p.tag).toLowerCase().includes(query.toLowerCase())),[posts,query]);
-  function publish() { if (!draft.trim()) return; setPosts([{id:Date.now(),name:'You',handle:'@you',time:'Just now',text:draft.trim(),tag:'Your post',likes:0,comments:0},...posts]); setDraft(''); setComposer(false); }
+  async function publish() {
+    if (!draft.trim()) return;
+    setPublishError('');
+    try {
+      const response = await fetch('/api/posts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: draft.trim() }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not publish your post.');
+      const p = data.post;
+      const savedPost: Post = { id: String(p.id), name: p.display_name, handle: '@' + p.username, time: 'Just now', text: p.body, tag: 'Your post', likes: 0, comments: 0 };
+      setPosts(current => [savedPost, ...current.filter(post => !['1','2','3'].includes(post.id))]);
+      setDraft(''); setComposer(false);
+    } catch (error) { setPublishError(error instanceof Error ? error.message : 'Could not publish your post.'); }
+  }
   return <main className="app-shell">
     <aside className="left-rail">
       <a className="brand" href="#"><span className="brand-symbol">P</span><span>PICCO</span></a>
@@ -42,13 +73,13 @@ export default function HomePage() {
       <section className="composer-card"><div className="avatar avatar-blue">Y</div><button className="composer-prompt" onClick={()=>setComposer(true)}>Share something with your community…</button><button className="composer-icon" onClick={()=>setComposer(true)} aria-label="Add photo"><ImagePlus/></button><button className="composer-icon" onClick={()=>setComposer(true)} aria-label="Add video"><Video/></button></section>
 
       <div className="feed-tabs"><button className="active-tab">For you</button><button onClick={()=>setActive('Following')}>Following</button><button onClick={()=>setActive('Latest')}>Latest</button></div>
-      <section className="feed">{filtered.length ? filtered.map(post=><article className="post-card" key={post.id}><div className="post-head"><div className="avatar avatar-gradient">{post.name.slice(0,1)}</div><div className="post-author"><b>{post.name}</b><small>{post.handle} · {post.time}</small></div><button className="icon-button" aria-label="More options"><MoreHorizontal/></button></div><p className="post-text">{post.text}</p>{post.image && <img className="post-image" src={post.image} alt="Shared post"/>}<div className="post-actions"><button className={liked.includes(post.id)?'liked':''} onClick={()=>setLiked(liked.includes(post.id)?liked.filter(id=>id!==post.id):[...liked,post.id])}><Heart size={19} fill={liked.includes(post.id)?'currentColor':'none'}/>{post.likes+(liked.includes(post.id)?1:0)}</button><button><MessageSquare size={18}/>{post.comments}</button><button><Share2 size={18}/>Share</button><button className="save-action"><Bookmark size={18}/></button></div></article>) : <div className="empty-state">No posts match “{query}”. Try another search.</div>}</section>
+      <section className="feed">{loadingPosts ? <div className="empty-state">Loading your PICCO feed…</div> : filtered.length ? filtered.map(post=><article className="post-card" key={post.id}><div className="post-head"><div className="avatar avatar-gradient">{post.name.slice(0,1)}</div><div className="post-author"><b>{post.name}</b><small>{post.handle} · {post.time}</small></div><button className="icon-button" aria-label="More options"><MoreHorizontal/></button></div><p className="post-text">{post.text}</p>{post.image && <img className="post-image" src={post.image} alt="Shared post"/>}<div className="post-actions"><button className={liked.includes(post.id)?'liked':''} onClick={()=>setLiked(liked.includes(post.id)?liked.filter(id=>id!==post.id):[...liked,post.id])}><Heart size={19} fill={liked.includes(post.id)?'currentColor':'none'}/>{post.likes+(liked.includes(post.id)?1:0)}</button><button><MessageSquare size={18}/>{post.comments}</button><button><Share2 size={18}/>Share</button><button className="save-action"><Bookmark size={18}/></button></div></article>) : <div className="empty-state">No posts match “{query}”. Try another search.</div>}</section>
     </section>
 
     <aside className="right-rail"><div className="right-top"><button aria-label="Messages"><Send size={19}/></button><button aria-label="Notifications"><Bell size={19}/></button><div className="avatar avatar-blue">Y</div></div><section className="welcome-panel"><span className="eyebrow">WELCOME TO PICCO</span><h2>Good things happen when we connect.</h2><p>Follow people, share your perspective and find your community.</p><button onClick={()=>setActive('Explore')}>Discover people <span>→</span></button></section><section className="trend-panel"><div className="section-heading"><h2>Trending now</h2><button>•••</button></div>{[['#PICCOCommunity','2.4K posts','Community'],['#CreativeKenya','1.8K posts','Culture'],['#DailyInspiration','956 posts','Ideas']].map(t=><button className="trend" key={t[0]} onClick={()=>setQuery(t[0])}><small>{t[2]} · Trending</small><b>{t[0]}</b><small>{t[1]}</small></button>)}</section><div className="right-footer">About · Help · Privacy · Terms<br/>© 2026 PICCO</div></aside>
 
     {mobileMenu && <div className="mobile-menu"><button className="close-menu" onClick={()=>setMobileMenu(false)}><X/></button>{nav.map(item=><button key={item.label} onClick={()=>{setActive(item.label);setMobileMenu(false)}}><item.icon size={19}/>{item.label}</button>)}</div>}
-    {composer && <div className="modal-backdrop" onClick={()=>setComposer(false)}><section className="composer-modal" onClick={e=>e.stopPropagation()}><div className="modal-heading"><h2>Create a post</h2><button onClick={()=>setComposer(false)} aria-label="Close"><X/></button></div><textarea autoFocus value={draft} onChange={e=>setDraft(e.target.value)} placeholder="What's happening in your world?"/><div className="modal-tools"><span><ImagePlus size={18}/> Photo</span><span><Video size={18}/> Video</span><span><Smile size={18}/> Feeling</span><button className="primary-button" disabled={!draft.trim()} onClick={publish}>Publish</button></div></section></div>}
+    {composer && <div className="modal-backdrop" onClick={()=>setComposer(false)}><section className="composer-modal" onClick={e=>e.stopPropagation()}><div className="modal-heading"><h2>Create a post</h2><button onClick={()=>setComposer(false)} aria-label="Close"><X/></button></div><textarea autoFocus value={draft} onChange={e=>setDraft(e.target.value)} placeholder="What's happening in your world?"/>{publishError && <p className="form-error">{publishError}</p>}<div className="modal-tools"><span><ImagePlus size={18}/> Photo</span><span><Video size={18}/> Video</span><span><Smile size={18}/> Feeling</span><button className="primary-button" disabled={!draft.trim()} onClick={publish}>Publish</button></div></section></div>}
     <nav className="mobile-nav">{[{label:'Home',icon:Home},{label:'Explore',icon:Compass},{label:'Create',icon:Plus},{label:'Messages',icon:MessageCircle},{label:'Profile',icon:UserRound}].map(item=><button key={item.label} className={active===item.label?'mobile-active':''} onClick={()=>item.label==='Create'?setComposer(true):setActive(item.label)}><item.icon size={21}/><small>{item.label}</small></button>)}</nav>
   </main>;
 }
