@@ -21,7 +21,8 @@ export async function GET(_request:NextRequest,context:Context){
     FROM messages m JOIN profiles p ON p.id=m.sender_id
     WHERE m.conversation_id=${conversationId} AND m.deleted_at IS NULL
     ORDER BY m.created_at ASC LIMIT 200`;
-  await sql`UPDATE conversation_members SET last_read_at=now() WHERE conversation_id=${conversationId} AND user_id=${user.id}`;
+  const readPref=await sql`SELECT read_receipts FROM user_settings WHERE user_id=${user.id}`;
+  if(readPref[0]?.read_receipts!==false) await sql`UPDATE conversation_members SET last_read_at=now() WHERE conversation_id=${conversationId} AND user_id=${user.id}`;
   return NextResponse.json({messages:rows});
  }catch(e){console.error("PICCO messages load failed",e);return NextResponse.json({error:"Could not load this conversation."},{status:500});}
 }
