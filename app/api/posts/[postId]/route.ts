@@ -5,6 +5,7 @@ export const runtime="nodejs";
 export const dynamic="force-dynamic";
 type Context={params:Promise<{postId:string}>};
 async function ownedPost(postId:string,userId:string){
+ if(!sql) return false;
  const rows=await sql`SELECT id FROM posts WHERE id=${postId} AND author_id=${userId} LIMIT 1`;
  return rows.length>0;
 }
