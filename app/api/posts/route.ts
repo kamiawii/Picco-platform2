@@ -5,18 +5,19 @@ import { getCurrentUser } from "@/lib/auth";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   if (!sql) return NextResponse.json({ error: "Service temporarily unavailable." }, { status: 503 });
   try {
     const user = await getCurrentUser();
-    const rows = await sql`SELECT p.id, p.body, p.media_url, p.media_type, p.created_at,
+    const shortsOnly = new URL(request.url).searchParams.get("type") === "shorts";
+    const rows = await sql`SELECT p.id, p.body, p.media_url, p.media_type, p.duration_seconds, p.created_at,
       pr.username, pr.display_name, pr.avatar_url,
       (SELECT count(*)::int FROM likes l WHERE l.post_id = p.id) AS likes,
       (SELECT count(*)::int FROM comments c WHERE c.post_id = p.id) AS comments,
       EXISTS(SELECT 1 FROM likes mine WHERE mine.post_id = p.id AND mine.user_id = ${user?.id ?? ""}) AS liked_by_me
       FROM posts p
       JOIN profiles pr ON pr.id = p.author_id
-      WHERE p.visibility = 'public'
+      WHERE p.visibility = 'public' AND (NOT ${shortsOnly} OR (p.media_type='video' AND COALESCE(p.duration_seconds,0)<=600))
       ORDER BY p.created_at DESC
       LIMIT 50`;
     return NextResponse.json({ posts: rows });
@@ -36,6 +37,10 @@ export async function POST(request: NextRequest) {
     const text = String(body.text ?? "").trim();
     const mediaUrl = body.media_url ? String(body.media_url) : null;
     const mediaType = body.media_type === "video" ? "video" : body.media_type === "image" ? "image" : null;
+    const durationSeconds = Number.isFinite(Number(body.duration_seconds)) ? Math.round(Number(body.duration_seconds)) : null;
+    if (mediaType === "video" && durationSeconds !== null && (durationSeconds < 1 || durationSeconds > 600)) {
+      return NextResponse.json({ error: "PICCO Shorts videos must be 10 minutes or shorter." }, { status: 400 });
+    }
     if ((!text && !mediaUrl) || text.length > 5000) {
       return NextResponse.json({ error: "Add text or media. Text must be 5,000 characters or fewer." }, { status: 400 });
     }
@@ -47,9 +52,9 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const rows = await sql`INSERT INTO posts (author_id, body, media_url, media_type, visibility)
-      VALUES (${user.id}, ${text}, ${mediaUrl}, ${mediaType}, 'public')
-      RETURNING id, body, media_url, media_type, created_at`;
+    const rows = await sql`INSERT INTO posts (author_id, body, media_url, media_type, duration_seconds, visibility)
+      VALUES (${user.id}, ${text}, ${mediaUrl}, ${mediaType}, ${durationSeconds}, 'public')
+      RETURNING id, body, media_url, media_type, duration_seconds, created_at`;
     const post = rows[0];
     return NextResponse.json({
       post: {
