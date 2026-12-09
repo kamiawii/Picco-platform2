@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -6,8 +6,11 @@ export const metadata: Metadata = {
   description: 'A place to share moments, ideas, stories and what matters.',
   applicationName: 'PICCO',
   manifest: '/manifest.webmanifest',
-  themeColor: '#2864e8',
   icons: { icon: '/picco-icon.svg', apple: '/picco-icon.svg' },
+};
+
+export const viewport: Viewport = {
+  themeColor: '#2864e8',
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
