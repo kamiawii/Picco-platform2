@@ -21,13 +21,21 @@ function parse(xml:string,region:Region){
 export async function GET(request:NextRequest){
  const requested=(new URL(request.url).searchParams.get("region")??"all").toLowerCase();
  const selected:Region[]=requested==="all"?["kenya","africa","world"]:[(requested in feeds?requested:"africa") as Region];
- try{
-  const results=await Promise.all(selected.map(async region=>{
-   const response=await fetch(feeds[region],{headers:{"user-agent":"PICCO-News/1.0"},signal:AbortSignal.timeout(9000),cache:"no-store"});
-   if(!response.ok)throw new Error("News source unavailable");
-   return parse(await response.text(),region);
-  }));
-  const articles=results.flat().sort((a,b)=>Date.parse(b.pubDate||"")-Date.parse(a.pubDate||""));
-  return NextResponse.json({articles,updated_at:new Date().toISOString(),source:"BBC News RSS"});
- }catch(error){console.error("PICCO news feed failed",error);return NextResponse.json({error:"News is temporarily unavailable. Please try again later.",articles:[]},{status:502});}
+ const results=await Promise.allSettled(selected.map(async region=>{
+  const response=await fetch(feeds[region],{headers:{"user-agent":"PICCO-News/1.0"},signal:AbortSignal.timeout(9000),cache:"no-store"});
+  if(!response.ok)throw new Error("News source unavailable");
+  return {region,articles:parse(await response.text(),region)};
+ }));
+ const articles=results.flatMap(result=>result.status==="fulfilled"?result.value.articles:[]);
+ const failed_regions=results.flatMap((result,index)=>result.status==="rejected"?[selected[index]]:[]);
+ if(articles.length===0){
+  console.error("PICCO news feeds unavailable",{failed_regions});
+  return NextResponse.json({error:"News is temporarily unavailable. Please try again later.",articles:[],failed_regions},{status:502});
+ }
+ articles.sort((a,b)=>{
+  const aTime=Date.parse(a.pubDate||"");
+  const bTime=Date.parse(b.pubDate||"");
+  return (Number.isFinite(bTime)?bTime:0)-(Number.isFinite(aTime)?aTime:0);
+ });
+ return NextResponse.json({articles,updated_at:new Date().toISOString(),source:"BBC News RSS",failed_regions});
 }
