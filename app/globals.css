@@ -198,3 +198,5 @@
 
 .post-carousel{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin:12px 0;border-radius:12px}.post-carousel img{flex:0 0 82%;width:82%;height:280px;object-fit:cover;border-radius:11px;scroll-snap-align:center}
 @media(max-width:600px){.post-carousel img{flex-basis:88%;width:88%;height:250px}}
+
+.profile-edit-form select,.profile-edit-form input[type=file]{border:1px solid var(--line);border-radius:9px;padding:10px;background:white;font:inherit;font-size:11px;color:var(--ink)}
