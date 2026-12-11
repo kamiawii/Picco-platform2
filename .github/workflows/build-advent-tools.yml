@@ -1,0 +1,65 @@
+name: Build Advent Tools APK
+
+on:
+  push:
+    branches: [advent-tools-build]
+    paths:
+      - advent-tools-android0.zip
+      - .github/workflows/build-advent-tools.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-debug-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Confirm source archive exists
+        run: test -f advent-tools-android0.zip
+
+      - name: Extract Advent Tools project
+        run: |
+          mkdir -p advent-tools
+          unzip -q advent-tools-android0.zip -d advent-tools
+          test -f advent-tools/package.json
+          test -f advent-tools/www/index.html
+          test -f advent-tools/android/gradlew
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: advent-tools/package-lock.json
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install JavaScript dependencies
+        working-directory: advent-tools
+        run: npm ci
+
+      - name: Sync Capacitor Android project
+        working-directory: advent-tools
+        run: npx cap sync android
+
+      - name: Build installable debug APK
+        working-directory: advent-tools/android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: advent-tools-debug-apk
+          path: advent-tools/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
